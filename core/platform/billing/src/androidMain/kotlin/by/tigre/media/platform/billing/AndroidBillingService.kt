@@ -363,11 +363,22 @@ class AndroidBillingService(
     }
 
     private fun ProductDetails.toProductUi(): ProductUi {
-        val subscriptionOffers = subscriptionOfferDetails.orEmpty().map {
+        val subscriptionOffers = subscriptionOfferDetails.orEmpty().map { offer ->
+            val phases = offer.pricingPhases.pricingPhaseList
+            val trialPhase = phases.firstOrNull { phase ->
+                phase.priceAmountMicros == 0L &&
+                    phase.recurrenceMode != ProductDetails.RecurrenceMode.INFINITE_RECURRING
+            }
+            val recurringPhase = phases.lastOrNull { phase ->
+                phase.recurrenceMode == ProductDetails.RecurrenceMode.INFINITE_RECURRING
+            } ?: phases.lastOrNull()
             OfferUi(
-                basePlanId = it.basePlanId,
-                formattedPrice = it.pricingPhases.pricingPhaseList.firstOrNull()?.formattedPrice.orEmpty(),
-                offerToken = it.offerToken,
+                basePlanId = offer.basePlanId,
+                formattedPrice = recurringPhase?.formattedPrice.orEmpty(),
+                offerToken = offer.offerToken,
+                billingPeriod = recurringPhase?.billingPeriod,
+                trialPeriod = trialPhase?.billingPeriod,
+                hasFreeTrial = trialPhase != null,
             )
         }
         val oneTimeOffers = oneTimePurchaseOfferDetailsList.orEmpty().mapNotNull { offer ->

@@ -69,4 +69,7 @@ data class OfferUi(
     val basePlanId: String?,
     val formattedPrice: String,
     val offerToken: String,
+    val billingPeriod: String? = null,
+    val trialPeriod: String? = null,
+    val hasFreeTrial: Boolean = false,
 )

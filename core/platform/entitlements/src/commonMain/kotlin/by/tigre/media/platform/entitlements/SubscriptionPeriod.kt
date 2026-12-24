@@ -10,6 +10,15 @@ enum class SubscriptionPeriod {
  * Console base-plan IDs: `{monthly|yearly}-{productId}` e.g. `yearly-music-pro`.
  * Also accepts bare `monthly` / `yearly` and legacy `month-*` / `year-*`.
  */
+fun resolveOfferPeriod(
+    billingPeriod: String?,
+    basePlanId: String?,
+): SubscriptionPeriod = when (billingPeriod?.uppercase()) {
+    "P1M" -> SubscriptionPeriod.Monthly
+    "P1Y", "P12M" -> SubscriptionPeriod.Yearly
+    else -> parseSubscriptionPeriod(basePlanId)
+}
+
 fun parseSubscriptionPeriod(basePlanId: String?): SubscriptionPeriod {
     val id = basePlanId?.lowercase().orEmpty()
     if (id.isEmpty()) return SubscriptionPeriod.Unknown

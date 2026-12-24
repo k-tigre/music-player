@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -34,10 +37,13 @@ import androidx.compose.ui.unit.sp
 import by.tigre.media.platform.billing.BillingStoreAvailability
 import by.tigre.media.platform.billing.OfferUi
 import by.tigre.media.platform.billing.ProductUi
+import by.tigre.media.platform.billing.TrialUnit
+import by.tigre.media.platform.billing.parseTrialDuration
+import by.tigre.media.platform.billing.preferredOffersByBasePlan
 import by.tigre.media.platform.entitlements.SkuIds
-import by.tigre.media.platform.entitlements.Tier
-import by.tigre.media.platform.entitlements.parseSubscriptionPeriod
 import by.tigre.media.platform.entitlements.SubscriptionPeriod
+import by.tigre.media.platform.entitlements.Tier
+import by.tigre.media.platform.entitlements.resolveOfferPeriod
 import by.tigre.media.platform.entitlements.visibleOffersForProduct
 import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.music.player.R
@@ -224,29 +230,107 @@ class PaywallView(
         tier: Tier,
         ownedBasePlanIds: Map<String, String>,
     ) {
+        val plusOffers = visiblePaywallOffers(
+            product = plusProduct,
+            tier = tier,
+            ownedBasePlanIds = ownedBasePlanIds,
+        )
+        val proOffers = visiblePaywallOffers(
+            product = proProduct,
+            tier = tier,
+            ownedBasePlanIds = ownedBasePlanIds,
+        )
+        val availablePeriods = (plusOffers + proOffers)
+            .map { resolveOfferPeriod(it.billingPeriod, it.basePlanId) }
+            .filter { it != SubscriptionPeriod.Unknown }
+            .distinct()
+        var selectedPeriod by remember { mutableStateOf(SubscriptionPeriod.Yearly) }
+        LaunchedEffect(availablePeriods) {
+            if (availablePeriods.isEmpty()) return@LaunchedEffect
+            if (selectedPeriod !in availablePeriods) {
+                selectedPeriod = if (SubscriptionPeriod.Yearly in availablePeriods) {
+                    SubscriptionPeriod.Yearly
+                } else {
+                    availablePeriods.first()
+                }
+            }
+        }
+        val showPeriodSwitcher =
+            SubscriptionPeriod.Yearly in availablePeriods &&
+                SubscriptionPeriod.Monthly in availablePeriods
+        if (showPeriodSwitcher) {
+            PeriodSwitcher(
+                selectedPeriod = selectedPeriod,
+                onPeriodSelected = { selectedPeriod = it },
+            )
+        }
+        val periodForCards = when {
+            selectedPeriod in availablePeriods -> selectedPeriod
+            availablePeriods.isNotEmpty() -> availablePeriods.first()
+            else -> selectedPeriod
+        }
         SubscriptionProduct(
             product = plusProduct,
+            offers = plusOffers,
+            selectedPeriod = periodForCards,
             tier = stringResource(R.string.paywall_plus),
             benefits = stringResource(R.string.paywall_plus_benefits),
-            currentTier = tier,
-            ownedBasePlanIds = ownedBasePlanIds,
+            recommended = false,
         )
         SubscriptionProduct(
             product = proProduct,
+            offers = proOffers,
+            selectedPeriod = periodForCards,
             tier = stringResource(R.string.paywall_pro),
             benefits = stringResource(R.string.paywall_pro_benefits),
-            currentTier = tier,
-            ownedBasePlanIds = ownedBasePlanIds,
+            recommended = periodForCards == SubscriptionPeriod.Yearly,
         )
+    }
+
+    @Composable
+    private fun PeriodSwitcher(
+        selectedPeriod: SubscriptionPeriod,
+        onPeriodSelected: (SubscriptionPeriod) -> Unit,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = selectedPeriod == SubscriptionPeriod.Yearly,
+                onClick = { onPeriodSelected(SubscriptionPeriod.Yearly) },
+                label = {
+                    Text(
+                        text = stringResource(R.string.paywall_period_year),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                },
+                modifier = Modifier.weight(1f),
+            )
+            FilterChip(
+                selected = selectedPeriod == SubscriptionPeriod.Monthly,
+                onClick = { onPeriodSelected(SubscriptionPeriod.Monthly) },
+                label = {
+                    Text(
+                        text = stringResource(R.string.paywall_period_month),
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 
     @Composable
     private fun SubscriptionProduct(
         product: ProductUi?,
+        offers: List<OfferUi>,
+        selectedPeriod: SubscriptionPeriod,
         tier: String,
         benefits: String,
-        currentTier: Tier,
-        ownedBasePlanIds: Map<String, String>,
+        recommended: Boolean,
     ) {
         if (product == null) {
             Text(
@@ -256,68 +340,85 @@ class PaywallView(
             )
             return
         }
-        val offers = visibleOffersForProduct(
-            productId = product.productId,
-            offers = product.offers,
-            tier = currentTier,
-            ownedBasePlanIds = ownedBasePlanIds,
-            plusSku = SkuIds.Music.PLUS,
-            proSku = SkuIds.Music.PRO,
-        ).sortedWith(offerPeriodComparator)
-        if (offers.isEmpty()) return
-        offers.forEach { offer ->
-            val period = periodLabel(offer.basePlanId)
-            val recommended = product.productId == SkuIds.Music.PRO &&
-                parseSubscriptionPeriod(offer.basePlanId) == SubscriptionPeriod.Yearly
-            Card(
-                border = if (recommended) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                modifier = Modifier.fillMaxWidth(),
+        val offer = offers.firstOrNull { candidate ->
+            val period = resolveOfferPeriod(candidate.billingPeriod, candidate.basePlanId)
+            period == selectedPeriod || period == SubscriptionPeriod.Unknown
+        }
+        val period = offer?.let { periodLabel(resolveOfferPeriod(it.billingPeriod, it.basePlanId)) }.orEmpty()
+        val trialLabel = offer?.let { trialLabel(it) }
+        Card(
+            border = if (recommended) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = tier,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.paywall_best_value),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.alpha(if (recommended) 1f else 0f),
+                    )
+                }
+                Text(
+                    text = benefits,
+                    style = MaterialTheme.typography.bodySmall,
+                    minLines = 2,
+                )
+                Column(modifier = Modifier.defaultMinSize(minHeight = 48.dp)) {
+                    if (offer == null) {
+                        Text(
+                            text = stringResource(R.string.paywall_period_unavailable),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (trialLabel != null) {
+                        Text(
+                            text = trialLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = thenPriceLabel(offer.formattedPrice, period),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = priceLabel(offer.formattedPrice, period),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = " ",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                Button(
+                    onClick = {
+                        if (offer == null) return@Button
+                        component.purchaseSubscription(
+                            productId = product.productId,
+                            offerToken = offer.offerToken,
+                            basePlanId = offer.basePlanId,
+                        )
+                    },
+                    enabled = offer != null,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = if (period.isEmpty()) {
-                                tier
-                            } else {
-                                stringResource(R.string.paywall_tier_period, tier, period)
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (recommended) {
-                            Text(
-                                stringResource(R.string.paywall_best_value),
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    }
-                    Text(benefits, style = MaterialTheme.typography.bodySmall)
-                    Button(
-                        onClick = {
-                            component.purchaseSubscription(
-                                productId = product.productId,
-                                offerToken = offer.offerToken,
-                                basePlanId = offer.basePlanId,
-                            )
+                    Text(
+                        when {
+                            trialLabel != null -> stringResource(R.string.paywall_start_trial)
+                            else -> stringResource(R.string.paywall_subscribe)
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            if (period.isEmpty()) {
-                                stringResource(R.string.paywall_choose_plan, offer.formattedPrice)
-                            } else {
-                                stringResource(
-                                    R.string.paywall_choose_plan_period,
-                                    offer.formattedPrice,
-                                    period,
-                                )
-                            },
-                        )
-                    }
+                    )
                 }
             }
         }
@@ -326,41 +427,81 @@ class PaywallView(
     @Composable
     private fun TipsSection(coffeeTip: ProductUi?, pizzaTip: ProductUi?) {
         Text(stringResource(R.string.paywall_tips_heading), style = MaterialTheme.typography.titleMedium)
-        Text(
-            stringResource(R.string.paywall_tips_description),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TipButton(coffeeTip, R.string.paywall_tip_coffee)
-        TipButton(pizzaTip, R.string.paywall_tip_pizza)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TipButton(coffeeTip, R.string.paywall_tip_coffee, Modifier.weight(1f))
+            TipButton(pizzaTip, R.string.paywall_tip_pizza, Modifier.weight(1f))
+        }
     }
 
     @Composable
-    private fun TipButton(product: ProductUi?, labelRes: Int) {
+    private fun TipButton(
+        product: ProductUi?,
+        labelRes: Int,
+        modifier: Modifier,
+    ) {
         val offer: OfferUi? = product?.offers?.firstOrNull()
         OutlinedButton(
             onClick = { product?.productId?.let(component::purchaseTip) },
             enabled = product != null && offer != null,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modifier,
         ) {
             Text(stringResource(labelRes, offer?.formattedPrice.orEmpty()))
         }
     }
 
+    private fun visiblePaywallOffers(
+        product: ProductUi?,
+        tier: Tier,
+        ownedBasePlanIds: Map<String, String>,
+    ): List<OfferUi> {
+        if (product == null) return emptyList()
+        return preferredOffersByBasePlan(
+            visibleOffersForProduct(
+                productId = product.productId,
+                offers = product.offers,
+                tier = tier,
+                ownedBasePlanIds = ownedBasePlanIds,
+                plusSku = SkuIds.Music.PLUS,
+                proSku = SkuIds.Music.PRO,
+            ),
+        )
+    }
+
     @Composable
-    private fun periodLabel(basePlanId: String?): String = when (parseSubscriptionPeriod(basePlanId)) {
+    private fun periodLabel(period: SubscriptionPeriod): String = when (period) {
         SubscriptionPeriod.Yearly -> stringResource(R.string.paywall_period_yearly)
         SubscriptionPeriod.Monthly -> stringResource(R.string.paywall_period_monthly)
         SubscriptionPeriod.Unknown -> ""
     }
 
-    private companion object {
-        val offerPeriodComparator = compareBy<OfferUi> { offer ->
-            when (parseSubscriptionPeriod(offer.basePlanId)) {
-                SubscriptionPeriod.Yearly -> 0
-                SubscriptionPeriod.Monthly -> 1
-                SubscriptionPeriod.Unknown -> 2
-            }
+    @Composable
+    private fun trialLabel(offer: OfferUi): String? {
+        if (!offer.hasFreeTrial) return null
+        val duration = parseTrialDuration(offer.trialPeriod)
+            ?: return stringResource(R.string.paywall_trial_free)
+        return when (duration.unit) {
+            TrialUnit.Day -> stringResource(R.string.paywall_trial_days, duration.count)
+            TrialUnit.Week -> stringResource(R.string.paywall_trial_weeks, duration.count)
+            TrialUnit.Month -> stringResource(R.string.paywall_trial_months, duration.count)
         }
     }
+
+    @Composable
+    private fun priceLabel(price: String, period: String): String =
+        if (period.isEmpty()) {
+            price
+        } else {
+            stringResource(R.string.paywall_price_period, price, period)
+        }
+
+    @Composable
+    private fun thenPriceLabel(price: String, period: String): String =
+        if (period.isEmpty()) {
+            stringResource(R.string.paywall_then_price, price)
+        } else {
+            stringResource(R.string.paywall_then_price_period, price, period)
+        }
 }

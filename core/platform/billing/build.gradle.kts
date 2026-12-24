@@ -20,6 +20,9 @@ kotlin {
             implementation(Library.KotlinStd.notation)
             implementation(Library.CoroutinesCore.notation)
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
         val desktopTest by getting {
             dependencies {
                 implementation(kotlin("test"))
