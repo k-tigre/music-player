@@ -1,1 +1,1 @@
-• Fixed a rare crash when checking purchases
+• Updated subscription screen: Year / Month switcher and a free trial on each plan
