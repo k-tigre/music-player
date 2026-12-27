@@ -1,5 +1,10 @@
 package by.tigre.audiobook.core.presentation.audiobook_catalog.view
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +46,7 @@ import by.tigre.audiobook.core.presentation.catalog.resources.Res
 import by.tigre.audiobook.core.presentation.catalog.resources.book_currently_playing
 import by.tigre.audiobook.core.presentation.catalog.resources.cd_select_chapter
 import by.tigre.audiobook.core.presentation.catalog.resources.chapters_sheet_title
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,15 +69,24 @@ fun AudiobookChapterSelector(
             .padding(vertical = 4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = displayTitle,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+            AnimatedContent(
                 modifier = Modifier.weight(1f, fill = false),
-            )
+                targetState = displayTitle,
+                transitionSpec = {
+                    fadeIn(tween(MotionDuration.ControlMillis)) togetherWith
+                        fadeOut(tween(MotionDuration.ControlMillis))
+                },
+                label = "chapterTitle",
+            ) { title ->
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (canSelect) {
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,

@@ -1,7 +1,13 @@
 package by.tigre.media.platform.player.view
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +40,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,6 +63,7 @@ import by.tigre.media.platform.player.component.PlayerComponent
 import by.tigre.media.platform.player.component.PlayerItem
 import by.tigre.media.platform.player.component.SmallPlayerComponent
 import by.tigre.media.platform.tools.platform.compose.ComposableView
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,12 +76,23 @@ class SmallPlayerView(
     @Composable
     override fun Draw(modifier: Modifier) {
         val current = component.currentItem.collectAsState().value
+        val motion = remember { TrackMotion() }
+        var displayed by remember { mutableStateOf(current) }
         if (current != null) {
-            Box(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .offset(y = 0.dp)
-            ) {
+            displayed = current
+        }
+        val visibility = remember { MutableTransitionState(current != null) }
+        visibility.targetState = current != null
+        val item = displayed ?: return
+        AnimatedVisibility(
+            visibleState = visibility,
+            modifier = modifier,
+            enter = slideInVertically(tween(MotionDuration.RevealMillis)) { it } +
+                fadeIn(tween(MotionDuration.RevealMillis)),
+            exit = slideOutVertically(tween(MotionDuration.RevealMillis)) { it } +
+                fadeOut(tween(MotionDuration.RevealMillis)),
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -95,11 +117,11 @@ class SmallPlayerView(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         DrawItem(
-                            modifier = Modifier
-                                .animateContentSize(tween(250)),
-                            item = current
+                            modifier = Modifier.animateContentSize(tween(MotionDuration.SiblingMillis)),
+                            item = item,
+                            motion = motion,
                         )
-                        DrawActions(current)
+                        DrawActions(item, motion)
                     }
                 }
 
@@ -109,24 +131,30 @@ class SmallPlayerView(
     }
 
     @Composable
-    private fun DrawItem(modifier: Modifier, item: PlayerItem) {
+    private fun DrawItem(modifier: Modifier, item: PlayerItem, motion: TrackMotion) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
                 .clickable { component.showPlayerView() },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    modifier = Modifier.padding(top = 16.dp),
-                    text = item.title,
-                )
+            TrackMotionContent(
+                item = item,
+                motion = motion,
+                modifier = Modifier.weight(1f),
+            ) { animatedItem ->
+                Column {
+                    Text(
+                        modifier = Modifier.padding(top = 16.dp),
+                        text = animatedItem.title,
+                    )
 
-                Text(
-                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
-                    text = item.subtitle,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                    Text(
+                        modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                        text = animatedItem.subtitle,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
 
             if (item.canReturnToQueue) {
@@ -157,7 +185,7 @@ class SmallPlayerView(
     }
 
     @Composable
-    private fun DrawActions(current: PlayerItem) {
+    private fun DrawActions(current: PlayerItem, motion: TrackMotion) {
         if (config.actionsMode == PlayerView.ActionsMode.SeekButtons) {
             DrawSeekActions()
             return
@@ -191,7 +219,10 @@ class SmallPlayerView(
 
             Spacer(Modifier.weight(1f))
 
-            IconButton(onClick = component::prev) {
+            IconButton(onClick = {
+                motion.onPrevious()
+                component.prev()
+            }) {
                 Icon(contentDescription = null, imageVector = Icons.Default.SkipPrevious)
             }
 
@@ -205,7 +236,10 @@ class SmallPlayerView(
                 iconSize = 24.dp,
             )
 
-            IconButton(onClick = component::next) {
+            IconButton(onClick = {
+                motion.onNext()
+                component.next()
+            }) {
                 Icon(contentDescription = null, imageVector = Icons.Default.SkipNext)
             }
 

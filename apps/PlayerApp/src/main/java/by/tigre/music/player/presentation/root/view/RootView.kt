@@ -3,6 +3,8 @@ package by.tigre.music.player.presentation.root.view
 import android.Manifest
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,10 +67,12 @@ import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.view.BottomBarContainer
 import by.tigre.media.platform.tools.platform.compose.view.BottomBarNavigationBarInsets
 import by.tigre.media.platform.tools.platform.compose.view.LocalBottomBarHeight
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
+import by.tigre.media.platform.tools.platform.compose.view.tabSlideAnimator
+import com.arkivanov.decompose.FaultyDecomposeApi
 import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.stack.animation.fade
-import com.arkivanov.decompose.extensions.compose.stack.animation.plus
-import com.arkivanov.decompose.extensions.compose.stack.animation.scale
+import com.arkivanov.decompose.extensions.compose.stack.animation.slide
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -77,6 +81,7 @@ import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.launch
 
+@OptIn(FaultyDecomposeApi::class)
 class RootView(
     private val component: Root,
     private val catalogViewProvider: CatalogViewProvider,
@@ -138,7 +143,17 @@ class RootView(
 
         Children(
             stack = component.mainComponent,
-            animation = stackAnimation(animator = fade())
+            animation = stackAnimation { child, otherChild, _ ->
+                val betweenMainAndPlayer = isMainPlayerPair(child.instance, otherChild.instance)
+                if (betweenMainAndPlayer) {
+                    slide(
+                        animationSpec = tween(MotionDuration.PlayerLayerMillis),
+                        orientation = Orientation.Vertical,
+                    )
+                } else {
+                    fade(animationSpec = tween(MotionDuration.SiblingMillis))
+                }
+            },
         ) {
             when (val child = it.instance) {
                 is Root.MainComponentChild.Main -> DrawPages()
@@ -220,7 +235,13 @@ class RootView(
             CompositionLocalProvider(LocalBottomBarHeight provides bottomBarHeight) {
                 Children(
                     stack = component.pages,
-                    animation = stackAnimation(animator = scale(frontFactor = 0.8f, backFactor = 0.8f) + fade())
+                    animation = stackAnimation { child, otherChild, direction ->
+                        tabSlideAnimator(
+                            childIndex = pageIndex(child.instance),
+                            otherIndex = pageIndex(otherChild.instance),
+                            direction = direction,
+                        )
+                    },
                 ) {
                     when (val child = it.instance) {
                         is Root.PageComponentChild.Catalog -> catalogViewProvider.createRootView(child.component)
@@ -403,4 +424,18 @@ class RootView(
             }
         }
     }
+}
+
+private fun isMainPlayerPair(
+    child: Root.MainComponentChild,
+    other: Root.MainComponentChild,
+): Boolean =
+    (child is Root.MainComponentChild.Main && other is Root.MainComponentChild.Player) ||
+        (child is Root.MainComponentChild.Player && other is Root.MainComponentChild.Main)
+
+private fun pageIndex(child: Root.PageComponentChild): Int = when (child) {
+    is Root.PageComponentChild.Queue -> 0
+    is Root.PageComponentChild.Playlists -> 1
+    is Root.PageComponentChild.Favorites -> 2
+    is Root.PageComponentChild.Catalog -> 3
 }

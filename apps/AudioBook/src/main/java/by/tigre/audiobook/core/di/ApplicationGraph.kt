@@ -310,6 +310,7 @@ class ApplicationGraph(
                             title = chapter.title,
                             subtitle = book.title,
                             coverUri = cover,
+                            motionKey = book.id,
                         )
                     }
                 }

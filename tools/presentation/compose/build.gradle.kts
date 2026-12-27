@@ -36,6 +36,8 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.components.resources)
             implementation(Library.CoilCompose.notation)
+            implementation(Library.Decompose.notation)
+            implementation(Library.DecomposeExtensions.notation)
         }
         androidMain.dependencies {
             implementation(Library.ActivityCompose.notation)

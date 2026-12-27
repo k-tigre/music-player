@@ -1,5 +1,8 @@
 package by.tigre.media.platform.player.view
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -65,6 +68,7 @@ import by.tigre.media.platform.playback.eq.AudioRouteId
 import by.tigre.media.platform.playback.eq.EqContentKey
 import by.tigre.media.platform.player.component.EqualizerComponent
 import by.tigre.media.platform.tools.platform.compose.ComposableView
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import by.tigre.media.platform.tools.platform.compose.resources.Res
 import by.tigre.media.platform.tools.platform.compose.resources.equalizer_add_custom_cd
 import by.tigre.media.platform.tools.platform.compose.resources.equalizer_app_volume
@@ -423,20 +427,27 @@ class EqualizerView(
         onGainChange: (Float) -> Unit,
         modifier: Modifier = Modifier,
     ) {
+        var dragging by remember { mutableStateOf(false) }
+        val shownGain by animateFloatAsState(
+            targetValue = gainDb,
+            animationSpec = if (dragging) snap() else tween(MotionDuration.ListItemMillis),
+            label = "eqBandGain",
+        )
         Column(
             modifier = modifier,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = formatDb(gainDb),
+                text = formatDb(shownGain),
                 style = MaterialTheme.typography.labelSmall,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )
             VerticalGainFader(
-                value = gainDb,
+                value = shownGain,
                 onValueChange = onGainChange,
+                onDraggingChange = { dragging = it },
                 valueRange = gainRange,
                 modifier = Modifier
                     .weight(1f)
@@ -459,6 +470,7 @@ class EqualizerView(
         modifier: Modifier = Modifier,
         showCenterZeroReference: Boolean = true,
         fillActiveFromBottom: Boolean = false,
+        onDraggingChange: (Boolean) -> Unit = {},
     ) {
         val trackColor = MaterialTheme.colorScheme.surfaceVariant
         val activeFillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
@@ -494,7 +506,11 @@ class EqualizerView(
                         }
                     }
                     .pointerInput(minV, maxV) {
-                        detectVerticalDragGestures { change, _ ->
+                        detectVerticalDragGestures(
+                            onDragStart = { onDraggingChange(true) },
+                            onDragEnd = { onDraggingChange(false) },
+                            onDragCancel = { onDraggingChange(false) },
+                        ) { change, _ ->
                             onValueChange(valueFromY(change.position.y, size.height.toFloat()))
                         }
                     },

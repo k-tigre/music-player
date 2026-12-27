@@ -1,5 +1,7 @@
 package by.tigre.music.player.core.presentation.playlist.current.view
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -272,7 +275,15 @@ class CurrentQueueView(
                         }
                     }
                     itemsIndexed(localQueue, key = { _, entry -> entry.id }) { index, entry ->
-                        ReorderableItem(reorderableState, key = entry.id) { isDragging ->
+                        ReorderableItem(
+                            reorderableState,
+                            key = entry.id,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(MotionDuration.ListItemMillis),
+                                fadeOutSpec = tween(MotionDuration.ListItemMillis),
+                                placementSpec = null,
+                            ),
+                        ) { isDragging ->
                             DrawQueueRow(
                                 queuePositionOneBased = index + 1,
                                 entry = entry,
@@ -307,11 +318,15 @@ class CurrentQueueView(
     private fun DrawOverlayRow(overlay: OverlayQueueEntry, showReturnButton: Boolean) {
         val subtitle = overlay.item.sourceLabel?.takeIf { it.isNotBlank() }
             ?: stringResource(Res.string.queue_overlay_external_fallback)
-        val containerColor = if (overlay.isPlaying) {
-            nowPlayingHighlightColor()
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        }
+        val containerColor by animateColorAsState(
+            targetValue = if (overlay.isPlaying) {
+                nowPlayingHighlightColor()
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+            animationSpec = tween(MotionDuration.ListItemMillis),
+            label = "overlayHighlight",
+        )
         Column(modifier = Modifier.fillMaxWidth()) {
             Card(
                 modifier = Modifier
@@ -368,6 +383,11 @@ class CurrentQueueView(
     ) {
         val isNowPlaying = entry.isPlaying && !overlayActive
         val rowAlpha = if (overlayActive) 0.7f else 1f
+        val highlight by animateColorAsState(
+            targetValue = if (isNowPlaying) nowPlayingHighlightColor() else Color.Transparent,
+            animationSpec = tween(MotionDuration.ListItemMillis),
+            label = "queueHighlight",
+        )
         CardWithPopup(
             modifier = Modifier
                 .fillMaxWidth()
@@ -375,7 +395,7 @@ class CurrentQueueView(
                 .zIndex(if (isDragging) 1f else 0f),
             title = formatQueueRowTitle(queuePositionOneBased = queuePositionOneBased, entry = entry),
             onCardClicked = { component.onSongClicked(entry) },
-            containerColor = if (isNowPlaying) nowPlayingHighlightColor() else null,
+            containerColor = highlight,
             popupActions = buildList {
                 add(
                     PopupAction(stringResource(Res.string.queue_action_open_artist)) {

@@ -1,5 +1,7 @@
 package by.tigre.music.player.core.presentation.playlist.library.view
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,7 @@ import by.tigre.media.platform.tools.platform.compose.view.LocalBottomBarHeight
 import by.tigre.media.platform.tools.platform.compose.view.PopupAction
 import by.tigre.media.platform.tools.platform.compose.view.ProgressIndicator
 import by.tigre.media.platform.tools.platform.compose.view.ProgressIndicatorSize
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import by.tigre.media.platform.tools.platform.compose.view.bottomBarListContentPadding
 import by.tigre.music.player.core.entiry.playlist.Playlist
 import by.tigre.music.player.core.presentation.playlist.library.component.PlaylistsListComponent
@@ -128,6 +131,7 @@ class PlaylistsListView(
         }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun DrawContent(playlists: List<Playlist>, modifier: Modifier) {
         if (playlists.isEmpty()) {
@@ -149,7 +153,11 @@ class PlaylistsListView(
             playlists.forEach { playlist ->
                 item(key = playlist.id.value) {
                     CardWithPopup(
-                        modifier = Modifier,
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = tween(MotionDuration.ListItemMillis),
+                            fadeOutSpec = tween(MotionDuration.ListItemMillis),
+                            placementSpec = tween(MotionDuration.ListItemMillis),
+                        ),
                         title = playlist.name,
                         onCardClicked = { component.onPlaylistClicked(playlist) },
                         popupActions = listOf(

@@ -8,4 +8,5 @@ data class PlayerItem(
     val coverUri: Any? = null,
     val isExternal: Boolean = false,
     val canReturnToQueue: Boolean = false,
+    val motionKey: Any? = null,
 )

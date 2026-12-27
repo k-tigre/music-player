@@ -241,6 +241,7 @@ class ApplicationGraph(
                         subtitle = overlay.sourceLabel ?: "",
                         isExternal = true,
                         canReturnToQueue = interruption != null,
+                        motionKey = "overlay:${overlay.title}",
                     )
 
                     song != null -> PlayerItem(
@@ -249,6 +250,7 @@ class ApplicationGraph(
                         artist = song.artist,
                         album = song.album,
                         coverUri = albumArtProvider.albumArtUri(song.albumId),
+                        motionKey = song.id,
                     )
 
                     else -> null

@@ -1,6 +1,12 @@
 package by.tigre.media.platform.player.view
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,8 +44,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +69,8 @@ import by.tigre.media.platform.player.component.PlayerItem
 import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.statusBarsPaddingUnlessHandled
 import by.tigre.media.platform.tools.platform.compose.view.EmptyScreen
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
+import kotlinx.coroutines.delay
 
 
 class PlayerView(
@@ -73,6 +83,7 @@ class PlayerView(
     @Composable
     override fun Draw(modifier: Modifier) {
         val current = component.currentItem.collectAsState().value
+        val motion = remember { TrackMotion() }
         val showBackdrop = current != null && config.dynamicBackdropEnabled && !current.isExternal
 
         Box(modifier = modifier.fillMaxSize()) {
@@ -102,6 +113,7 @@ class PlayerView(
                         DrawItem(
                             modifier = Modifier.fillMaxSize(),
                             item = current,
+                            motion = motion,
                         )
                     } else {
                         EmptyScreen(
@@ -185,53 +197,94 @@ class PlayerView(
     }
 
     @Composable
-    private fun BoxScope.DrawItem(modifier: Modifier, item: PlayerItem) {
+    private fun BoxScope.DrawItem(modifier: Modifier, item: PlayerItem, motion: TrackMotion) {
+        var seekFlash by remember { mutableStateOf("") }
+        var seekFlashId by remember { mutableIntStateOf(0) }
+        val seekFlashVisibility = remember { MutableTransitionState(false) }
+        LaunchedEffect(seekFlashId) {
+            if (seekFlashId == 0) return@LaunchedEffect
+            seekFlashVisibility.targetState = true
+            delay(MotionDuration.MediaMillis.toLong())
+            seekFlashVisibility.targetState = false
+        }
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
         ) {
-            val coverPlaceholder = rememberAppIconPainter()
-            CrossfadeAsyncImage(
-                model = if (item.isExternal) null else item.coverUri,
-                contentDescription = "",
+            TrackMotionContent(
+                item = item,
+                motion = motion,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
-                placeholder = coverPlaceholder,
-            )
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(),
-            ) {
-                if (chapterTitleContent != null) {
-                    chapterTitleContent.invoke(item.title)
-                } else {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.headlineMedium,
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) { animatedItem ->
+                Column(modifier = Modifier.fillMaxSize()) {
+                    val coverPlaceholder = rememberAppIconPainter()
+                    CrossfadeAsyncImage(
+                        model = if (animatedItem.isExternal) null else animatedItem.coverUri,
+                        contentDescription = "",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f),
+                        placeholder = coverPlaceholder,
                     )
-                }
 
-                Text(
-                    text = item.subtitle,
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                    Spacer(modifier = Modifier.weight(1f))
 
-                if (item.canReturnToQueue && config.returnToQueueLabel != null) {
-                    TextButton(onClick = component::returnToQueue) {
-                        Text(text = config.returnToQueueLabel)
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(),
+                    ) {
+                        if (chapterTitleContent != null) {
+                            chapterTitleContent.invoke(animatedItem.title)
+                        } else {
+                            Text(
+                                text = animatedItem.title,
+                                style = MaterialTheme.typography.headlineMedium,
+                            )
+                        }
+
+                        Text(
+                            text = animatedItem.subtitle,
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+
+                        if (animatedItem.canReturnToQueue && config.returnToQueueLabel != null) {
+                            TextButton(onClick = component::returnToQueue) {
+                                Text(text = config.returnToQueueLabel)
+                            }
+                        }
                     }
+                }
+            }
+
+            if (config.actionsMode == ActionsMode.SeekButtons) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SeekFlashLabel(
+                        visibleState = seekFlashVisibility,
+                        label = seekFlash,
+                    )
                 }
             }
 
             DrawProgress(Modifier.padding(top = 16.dp))
             Spacer(modifier = Modifier.weight(0.5f))
-            DrawActions(Modifier, item)
+            DrawActions(
+                modifier = Modifier,
+                item = item,
+                motion = motion,
+                onSeekFlash = { label ->
+                    seekFlash = label
+                    seekFlashId += 1
+                },
+            )
             Spacer(modifier = Modifier.weight(1f))
         }
     }
@@ -268,9 +321,14 @@ class PlayerView(
     }
 
     @Composable
-    private fun DrawActions(modifier: Modifier, item: PlayerItem) {
+    private fun DrawActions(
+        modifier: Modifier,
+        item: PlayerItem,
+        motion: TrackMotion,
+        onSeekFlash: (String) -> Unit,
+    ) {
         if (config.actionsMode == ActionsMode.SeekButtons) {
-            DrawSeekActions(modifier)
+            DrawSeekActions(modifier, onSeekFlash)
             return
         }
 
@@ -302,7 +360,10 @@ class PlayerView(
             Spacer(modifier = Modifier.weight(1f))
             IconButton(
                 modifier = Modifier.align(Alignment.CenterVertically),
-                onClick = component::prev
+                onClick = {
+                    motion.onPrevious()
+                    component.prev()
+                },
             ) {
                 Icon(
                     contentDescription = null,
@@ -324,7 +385,10 @@ class PlayerView(
 
             IconButton(
                 modifier = Modifier.align(Alignment.CenterVertically),
-                onClick = component::next
+                onClick = {
+                    motion.onNext()
+                    component.next()
+                },
             ) {
                 Icon(
                     contentDescription = null,
@@ -354,7 +418,7 @@ class PlayerView(
     }
 
     @Composable
-    private fun DrawSeekActions(modifier: Modifier) {
+    private fun DrawSeekActions(modifier: Modifier, onSeekFlash: (String) -> Unit) {
         val state = component.state.collectAsState()
         val isPlaying = state.value == BasePlayerComponent.State.Playing
 
@@ -365,13 +429,19 @@ class PlayerView(
         ) {
             Spacer(modifier = Modifier.weight(1f))
             SeekControlSlot(
-                onClick = component::seekBack1Minute,
+                onClick = {
+                    onSeekFlash("−${config.seek1MinuteDurationCaption}")
+                    component.seekBack1Minute()
+                },
                 imageVector = Icons.Filled.FastRewind,
                 caption = config.seek1MinuteDurationCaption,
                 contentDescription = config.seekBack1MinuteLabel,
             )
             SeekControlSlot(
-                onClick = component::seekBack15Seconds,
+                onClick = {
+                    onSeekFlash("−${config.seek15SecondsDurationCaption}")
+                    component.seekBack15Seconds()
+                },
                 imageVector = Icons.Filled.FastRewind,
                 caption = config.seek15SecondsDurationCaption,
                 contentDescription = config.seekBack15SecondsLabel,
@@ -388,13 +458,19 @@ class PlayerView(
                 )
             }
             SeekControlSlot(
-                onClick = component::seekForward15Seconds,
+                onClick = {
+                    onSeekFlash("+${config.seek15SecondsDurationCaption}")
+                    component.seekForward15Seconds()
+                },
                 imageVector = Icons.Filled.FastForward,
                 caption = config.seek15SecondsDurationCaption,
                 contentDescription = config.seekForward15SecondsLabel,
             )
             SeekControlSlot(
-                onClick = component::seekForward1Minute,
+                onClick = {
+                    onSeekFlash("+${config.seek1MinuteDurationCaption}")
+                    component.seekForward1Minute()
+                },
                 imageVector = Icons.Filled.FastForward,
                 caption = config.seek1MinuteDurationCaption,
                 contentDescription = config.seekForward1MinuteLabel,
@@ -506,5 +582,24 @@ class PlayerView(
     enum class ActionsMode {
         ChapterButtons,
         SeekButtons,
+    }
+}
+
+@Composable
+private fun SeekFlashLabel(
+    visibleState: MutableTransitionState<Boolean>,
+    label: String,
+) {
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = fadeIn(tween(MotionDuration.ControlMillis)) +
+            scaleIn(initialScale = 0.92f, animationSpec = tween(MotionDuration.ControlMillis)),
+        exit = fadeOut(tween(MotionDuration.MediaMillis)),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }

@@ -73,6 +73,7 @@ class DesktopApplicationGraph(
                         artist = it.artist,
                         album = it.album,
                         coverUri = albumArtProvider.albumArtUri(it.albumId),
+                        motionKey = it.id,
                     )
                 }
             }

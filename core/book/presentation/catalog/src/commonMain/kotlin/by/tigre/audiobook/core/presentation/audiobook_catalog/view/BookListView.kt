@@ -2,6 +2,8 @@ package by.tigre.audiobook.core.presentation.audiobook_catalog.view
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,6 +88,7 @@ import by.tigre.audiobook.core.presentation.catalog.resources.library_space_remo
 import by.tigre.audiobook.core.presentation.catalog.resources.library_space_root_folder
 import by.tigre.media.platform.presentation.ScreenContentState
 import by.tigre.media.platform.tools.platform.compose.ComposableView
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import by.tigre.media.platform.tools.platform.compose.appTopBarWindowInsets
 import by.tigre.media.platform.tools.platform.compose.view.ErrorScreen
 import by.tigre.media.platform.tools.platform.compose.view.ProgressIndicator
@@ -736,12 +739,22 @@ class BookListView(
         onDismiss: (() -> Unit)? = null,
     ) {
         val shape = RoundedCornerShape(12.dp)
-        val borderColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-        val containerColor = if (isCurrent) {
+        val targetBorderColor = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        val targetContainerColor = if (isCurrent) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         }
+        val borderColor by animateColorAsState(
+            targetValue = targetBorderColor,
+            animationSpec = tween(MotionDuration.ListItemMillis),
+            label = "bookBorder",
+        )
+        val containerColor by animateColorAsState(
+            targetValue = targetContainerColor,
+            animationSpec = tween(MotionDuration.ListItemMillis),
+            label = "bookContainer",
+        )
 
         Card(
             modifier = Modifier

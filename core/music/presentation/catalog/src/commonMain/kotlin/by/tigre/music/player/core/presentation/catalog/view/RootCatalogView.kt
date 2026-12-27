@@ -1,5 +1,6 @@
 package by.tigre.music.player.core.presentation.catalog.view
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -8,13 +9,12 @@ import by.tigre.music.player.core.presentation.catalog.component.RootCatalogComp
 import by.tigre.music.player.core.presentation.catalog.component.RootCatalogComponent.CatalogChild
 import by.tigre.music.player.core.presentation.catalog.di.CatalogViewProvider
 import by.tigre.media.platform.tools.platform.compose.ComposableView
-import com.arkivanov.decompose.ExperimentalDecomposeApi
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.fade
+import com.arkivanov.decompose.extensions.compose.stack.animation.slide
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 
-@OptIn(ExperimentalDecomposeApi::class)
 class RootCatalogView(
     private val component: RootCatalogComponent,
     private val viewProvider: CatalogViewProvider
@@ -27,7 +27,7 @@ class RootCatalogView(
         Children(
             stack = childStack,
             modifier = modifier.fillMaxSize(),
-            animation = stackAnimation(fade())
+            animation = stackAnimation(slide(tween(MotionDuration.SiblingMillis)))
         ) {
             when (val child = it.instance) {
                 is CatalogChild.AlbumsList -> {

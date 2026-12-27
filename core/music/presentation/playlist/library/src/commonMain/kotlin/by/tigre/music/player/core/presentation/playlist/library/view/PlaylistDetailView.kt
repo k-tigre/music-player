@@ -1,5 +1,7 @@
 package by.tigre.music.player.core.presentation.playlist.library.view
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +42,7 @@ import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.view.CardWithPopup
 import by.tigre.media.platform.tools.platform.compose.view.CoverThumbnail
 import by.tigre.media.platform.tools.platform.compose.view.EmptyScreen
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import by.tigre.media.platform.tools.platform.compose.view.ErrorScreen
 import by.tigre.media.platform.tools.platform.compose.view.PopupAction
 import by.tigre.media.platform.tools.platform.compose.view.ProgressIndicator
@@ -194,6 +197,7 @@ class PlaylistDetailView(
         }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun DrawContent(
         tracks: List<PlaylistTrackEntry>,
@@ -253,7 +257,15 @@ class PlaylistDetailView(
                 } else {
                     listOf(stringResource(Res.string.playlist_track_meta, song.artist, song.album))
                 }
-                ReorderableItem(reorderableState, key = track.entryId) { isDragging ->
+                ReorderableItem(
+                    reorderableState,
+                    key = track.entryId,
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = tween(MotionDuration.ListItemMillis),
+                        fadeOutSpec = tween(MotionDuration.ListItemMillis),
+                        placementSpec = null,
+                    ),
+                ) { isDragging ->
                     CardWithPopup(
                         modifier = Modifier.zIndex(if (isDragging) 1f else 0f),
                         title = title,

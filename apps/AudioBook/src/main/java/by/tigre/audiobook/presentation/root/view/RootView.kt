@@ -7,6 +7,12 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,6 +74,7 @@ import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.LocalStatusBarInsetHandled
 import by.tigre.media.platform.tools.platform.compose.view.BottomBarContainer
 import by.tigre.media.platform.tools.platform.compose.view.LocalBottomBarHeight
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.stack.animation.fade
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
@@ -224,11 +231,17 @@ class RootView(
                             },
                         ).Draw(Modifier.fillMaxSize())
 
-                        if (showFinishedOverlay) {
+                        AnimatedVisibility(
+                            visible = showFinishedOverlay,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 24.dp),
+                            enter = fadeIn(tween(MotionDuration.ListItemMillis)) +
+                                scaleIn(initialScale = 0.92f, animationSpec = tween(MotionDuration.ListItemMillis)),
+                            exit = fadeOut(tween(MotionDuration.ControlMillis)) +
+                                scaleOut(targetScale = 0.92f, animationSpec = tween(MotionDuration.ControlMillis)),
+                        ) {
                             Surface(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(horizontal = 24.dp),
                                 color = MaterialTheme.colorScheme.inverseSurface,
                                 tonalElevation = 4.dp,
                                 shape = MaterialTheme.shapes.medium,

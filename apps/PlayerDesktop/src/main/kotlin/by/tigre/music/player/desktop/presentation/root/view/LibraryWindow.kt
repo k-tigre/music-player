@@ -56,12 +56,17 @@ import by.tigre.music.player.core.presentation.playlist.library.resources.add_to
 import by.tigre.music.player.core.presentation.playlist.library.resources.playlist_name_taken
 import by.tigre.media.platform.tools.analytics.music.MusicEventAnalytics
 import by.tigre.media.platform.tools.analytics.music.MusicEvents
-import org.jetbrains.compose.resources.stringResource
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
+import by.tigre.media.platform.tools.platform.compose.view.tabSlideAnimator
+import com.arkivanov.decompose.FaultyDecomposeApi
 import com.arkivanov.decompose.extensions.compose.stack.Children
+import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
+import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.launch
 import javax.swing.JFileChooser
 
+@OptIn(FaultyDecomposeApi::class)
 @Composable
 internal fun LibraryWindowContent(
     component: Root,
@@ -181,7 +186,17 @@ internal fun LibraryWindowContent(
             HorizontalDivider(color = DesktopBorder, thickness = 1.dp)
 
             // ── Page content ─────────────────────────────────────────────────────
-            Children(stack = component.pages) {
+            Children(
+                stack = component.pages,
+                animation = stackAnimation { child, otherChild, direction ->
+                    tabSlideAnimator(
+                        childIndex = desktopPageIndex(child.instance),
+                        otherIndex = desktopPageIndex(otherChild.instance),
+                        direction = direction,
+                        durationMillis = MotionDuration.DesktopSiblingMillis,
+                    )
+                },
+            ) {
                 when (val child = it.instance) {
                     is Root.PageComponentChild.Catalog ->
                         catalogViewProvider.createRootView(child.component)
@@ -232,4 +247,11 @@ internal fun LibraryWindowContent(
             },
         )
     }
+}
+
+private fun desktopPageIndex(child: Root.PageComponentChild): Int = when (child) {
+    is Root.PageComponentChild.Queue -> 0
+    is Root.PageComponentChild.Playlists -> 1
+    is Root.PageComponentChild.Favorites -> 2
+    is Root.PageComponentChild.Catalog -> 3
 }

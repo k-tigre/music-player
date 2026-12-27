@@ -1,20 +1,20 @@
 package by.tigre.music.player.core.presentation.playlist.library.view
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import by.tigre.media.platform.tools.platform.compose.ComposableView
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import by.tigre.music.player.core.presentation.playlist.library.component.RootPlaylistsComponent
 import by.tigre.music.player.core.presentation.playlist.library.component.RootPlaylistsComponent.PlaylistsChild
 import by.tigre.music.player.core.presentation.playlist.library.di.PlaylistsViewProvider
-import com.arkivanov.decompose.ExperimentalDecomposeApi
 import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.fade
+import com.arkivanov.decompose.extensions.compose.stack.animation.slide
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 
-@OptIn(ExperimentalDecomposeApi::class)
 class RootPlaylistsView(
     private val component: RootPlaylistsComponent,
     private val viewProvider: PlaylistsViewProvider,
@@ -26,7 +26,7 @@ class RootPlaylistsView(
         Children(
             stack = childStack,
             modifier = modifier.fillMaxSize(),
-            animation = stackAnimation(fade()),
+            animation = stackAnimation(slide(tween(MotionDuration.SiblingMillis))),
         ) {
             when (val child = it.instance) {
                 is PlaylistsChild.PlaylistsList ->

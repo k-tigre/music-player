@@ -1,5 +1,6 @@
 package by.tigre.audiobook.core.presentation.audiobook_catalog.view
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -8,8 +9,9 @@ import by.tigre.audiobook.core.presentation.audiobook_catalog.component.RootAudi
 import by.tigre.audiobook.core.presentation.audiobook_catalog.component.RootAudiobookCatalogComponent.AudiobookCatalogChild
 import by.tigre.audiobook.core.presentation.audiobook_catalog.di.AudiobookCatalogViewProvider
 import by.tigre.media.platform.tools.platform.compose.ComposableView
+import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.fade
+import com.arkivanov.decompose.extensions.compose.stack.animation.slide
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 
@@ -25,7 +27,7 @@ class RootAudiobookCatalogView(
         Children(
             stack = childStack,
             modifier = modifier.fillMaxSize(),
-            animation = stackAnimation(fade())
+            animation = stackAnimation(slide(tween(MotionDuration.SiblingMillis)))
         ) {
             when (val child = it.instance) {
                 is AudiobookCatalogChild.FolderSelection ->
