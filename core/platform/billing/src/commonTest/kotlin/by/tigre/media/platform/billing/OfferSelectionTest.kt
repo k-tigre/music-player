@@ -17,6 +17,19 @@ class OfferSelectionTest {
     }
 
     @Test
+    fun skipsTrialOfferWhenTrialIsNotAllowed() {
+        val base = offer(basePlanId = "eq-main", token = "base", hasFreeTrial = false)
+        val trial = offer(basePlanId = "eq-main", token = "trial", hasFreeTrial = true)
+
+        val selected = preferredOffersByBasePlan(
+            offers = listOf(base, trial),
+            allowTrial = false,
+        )
+
+        assertEquals(listOf("base"), selected.map { it.offerToken })
+    }
+
+    @Test
     fun keepsSeparateBasePlans() {
         val monthly = offer(basePlanId = "monthly-music-plus", token = "month")
         val yearly = offer(basePlanId = "yearly-music-plus", token = "year")

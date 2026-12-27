@@ -19,6 +19,7 @@ kotlin {
         commonMain.dependencies {
             implementation(Library.KotlinStd.notation)
             implementation(Library.CoroutinesCore.notation)
+            implementation(project(Project.Core.Platform.Billing.name))
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

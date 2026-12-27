@@ -1,13 +1,13 @@
 package by.tigre.media.platform.entitlements
 
 fun resolveTier(productIds: Set<String>, app: AppSku): Tier {
-    val (plusSku, proSku) = when (app) {
-        AppSku.AudioBook -> SkuIds.AudioBook.PLUS to SkuIds.AudioBook.PRO
-        AppSku.Music -> SkuIds.Music.PLUS to SkuIds.Music.PRO
+    val (plusFamily, proFamily) = when (app) {
+        AppSku.AudioBook -> SkuIds.AudioBook.plusFamily to SkuIds.AudioBook.proFamily
+        AppSku.Music -> SkuIds.Music.plusFamily to SkuIds.Music.proFamily
     }
     return when {
-        proSku in productIds -> Tier.Pro
-        plusSku in productIds -> Tier.Plus
+        proFamily.any { it in productIds } -> Tier.Pro
+        plusFamily.any { it in productIds } -> Tier.Plus
         else -> Tier.Free
     }
 }

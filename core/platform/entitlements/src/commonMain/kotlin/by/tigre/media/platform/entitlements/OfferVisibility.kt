@@ -7,22 +7,28 @@ fun visibleOffersForProduct(
     offers: List<OfferUi>,
     tier: Tier,
     ownedBasePlanIds: Map<String, String>,
-    plusSku: String,
-    proSku: String,
+    plusSkus: Collection<String>,
+    proSkus: Collection<String>,
 ): List<OfferUi> {
-    if (productId == plusSku && tier.includes(Tier.Pro)) {
+    if (productId in plusSkus && tier.includes(Tier.Pro)) {
         return emptyList()
     }
     val ownsProduct = when (productId) {
-        plusSku -> tier.includes(Tier.Plus)
-        proSku -> tier.includes(Tier.Pro)
+        in plusSkus -> tier.includes(Tier.Plus)
+        in proSkus -> tier.includes(Tier.Pro)
         else -> productId in ownedBasePlanIds
     }
     if (!ownsProduct) return offers
+    val familySkus = when (productId) {
+        in plusSkus -> plusSkus
+        in proSkus -> proSkus
+        else -> listOf(productId)
+    }
+    val ownedBasePlanId = familySkus.firstNotNullOfOrNull { ownedBasePlanIds[it] }
     return offers.filter { offer ->
         shouldShowOfferForOwnedSubscription(
             offerBasePlanId = offer.basePlanId,
-            ownedBasePlanId = ownedBasePlanIds[productId],
+            ownedBasePlanId = ownedBasePlanId,
         )
     }
 }

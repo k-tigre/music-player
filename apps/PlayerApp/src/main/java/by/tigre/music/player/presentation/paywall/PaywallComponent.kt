@@ -58,8 +58,8 @@ interface PaywallComponent {
 
         override val initialSection = request.initialSection
         override val storeAvailability = billing.storeAvailability
-        override val plusProduct = billing.productDetails(SkuIds.Music.PLUS)
-        override val proProduct = billing.productDetails(SkuIds.Music.PRO)
+        override val plusProduct = billing.productDetails(SkuIds.Music.PLUS_V2)
+        override val proProduct = billing.productDetails(SkuIds.Music.PRO_V2)
         override val coffeeTip = billing.productDetails(SkuIds.Music.TIP_COFFEE)
         override val pizzaTip = billing.productDetails(SkuIds.Music.TIP_PIZZA)
         override val tier = entitlements.tier
@@ -78,7 +78,7 @@ interface PaywallComponent {
             )
             launch {
                 billing.queryProducts(
-                    SkuIds.Music.subscriptions +
+                    SkuIds.Music.saleSubscriptions +
                         listOf(SkuIds.Music.TIP_COFFEE, SkuIds.Music.TIP_PIZZA),
                 )
             }

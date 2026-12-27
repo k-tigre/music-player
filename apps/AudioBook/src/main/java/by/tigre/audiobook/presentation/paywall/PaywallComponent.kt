@@ -58,8 +58,8 @@ interface PaywallComponent {
 
         override val initialSection: PaywallSection = request.initialSection
         override val storeAvailability = billing.storeAvailability
-        override val plusProduct: StateFlow<ProductUi?> = billing.productDetails(SkuIds.AudioBook.PLUS)
-        override val proProduct: StateFlow<ProductUi?> = billing.productDetails(SkuIds.AudioBook.PRO)
+        override val plusProduct: StateFlow<ProductUi?> = billing.productDetails(SkuIds.AudioBook.PLUS_V2)
+        override val proProduct: StateFlow<ProductUi?> = billing.productDetails(SkuIds.AudioBook.PRO_V2)
         override val coffeeTip: StateFlow<ProductUi?> = billing.productDetails(SkuIds.AudioBook.TIP_COFFEE)
         override val pizzaTip: StateFlow<ProductUi?> = billing.productDetails(SkuIds.AudioBook.TIP_PIZZA)
         override val tier = entitlements.tier
@@ -78,7 +78,7 @@ interface PaywallComponent {
             )
             launch {
                 billing.queryProducts(
-                    SkuIds.AudioBook.subscriptions +
+                    SkuIds.AudioBook.saleSubscriptions +
                         listOf(SkuIds.AudioBook.TIP_COFFEE, SkuIds.AudioBook.TIP_PIZZA),
                 )
             }

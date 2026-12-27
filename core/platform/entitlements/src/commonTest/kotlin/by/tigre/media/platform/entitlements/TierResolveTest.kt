@@ -68,4 +68,52 @@ class TierResolveTest {
             resolveTier(setOf(SkuIds.AudioBook.PRO), AppSku.Music),
         )
     }
+
+    @Test
+    fun musicPlusV2ResolvesPlus() {
+        assertEquals(
+            Tier.Plus,
+            resolveTier(setOf("music_plus_v2"), AppSku.Music),
+        )
+    }
+
+    @Test
+    fun musicProV2ResolvesPro() {
+        assertEquals(
+            Tier.Pro,
+            resolveTier(setOf("music_pro_v2"), AppSku.Music),
+        )
+    }
+
+    @Test
+    fun audioBookPlusV2ResolvesPlus() {
+        assertEquals(
+            Tier.Plus,
+            resolveTier(setOf("audiobook_plus_v2"), AppSku.AudioBook),
+        )
+    }
+
+    @Test
+    fun audioBookProV2ResolvesPro() {
+        assertEquals(
+            Tier.Pro,
+            resolveTier(setOf("audiobook_pro_v2"), AppSku.AudioBook),
+        )
+    }
+
+    @Test
+    fun mixedLegacyPlusAndV2ProResolvesPro() {
+        assertEquals(
+            Tier.Pro,
+            resolveTier(setOf("music_plus", "music_pro_v2"), AppSku.Music),
+        )
+    }
+
+    @Test
+    fun otherAppV2SubscriptionsResolveFree() {
+        assertEquals(
+            Tier.Free,
+            resolveTier(setOf("audiobook_pro_v2"), AppSku.Music),
+        )
+    }
 }

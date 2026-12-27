@@ -11,11 +11,20 @@ data class TrialDuration(
     val count: Int,
 )
 
-fun preferredOffersByBasePlan(offers: List<OfferUi>): List<OfferUi> =
+fun preferredOffersByBasePlan(
+    offers: List<OfferUi>,
+    allowTrial: Boolean = true,
+): List<OfferUi> =
     offers
         .groupBy { it.basePlanId }
         .values
-        .map { group -> group.firstOrNull { it.hasFreeTrial } ?: group.first() }
+        .map { group ->
+            if (allowTrial) {
+                group.firstOrNull { it.hasFreeTrial } ?: group.first()
+            } else {
+                group.firstOrNull { !it.hasFreeTrial } ?: group.first()
+            }
+        }
 
 fun parseTrialDuration(period: String?): TrialDuration? {
     val value = period?.uppercase()?.trim().orEmpty()

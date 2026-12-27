@@ -459,14 +459,15 @@ class PaywallView(
     ): List<OfferUi> {
         if (product == null) return emptyList()
         return preferredOffersByBasePlan(
-            visibleOffersForProduct(
+            offers = visibleOffersForProduct(
                 productId = product.productId,
                 offers = product.offers,
                 tier = tier,
                 ownedBasePlanIds = ownedBasePlanIds,
-                plusSku = SkuIds.Music.PLUS,
-                proSku = SkuIds.Music.PRO,
+                plusSkus = SkuIds.Music.plusFamily,
+                proSkus = SkuIds.Music.proFamily,
             ),
+            allowTrial = tier == Tier.Free,
         )
     }
 
