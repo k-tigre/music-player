@@ -3,6 +3,19 @@
 Формат: секция `## [X.Y.Z]` с подсекциями `### RU` и `### EN` (списки `- …`).
 Перед релизом заполните секцию для новой версии, запустите `.\scripts\prepare-release.ps1 book X.Y.Z`, закоммитьте и создайте тег `v.b.X.Y.Z`.
 
+## [1.3.0] - 2026-12-29
+### RU
+- Обновлён плеер: обложка перелетает между мини и полным плеером, свайп вниз закрывает плеер
+- Цвета ползунка и кнопки play подстраиваются под обложку книги
+- Плавнее анимации библиотеки, глав и навигации
+- Верхняя панель плеера лучше читается на размытой обложке
+
+### EN
+- Updated player: the cover flies between mini and full player, swipe down to close
+- Seek bar and play button pick up the book cover color
+- Smoother library, chapter, and navigation animations
+- Player top bar is easier to read on the blurred cover
+
 ## [1.2.0] - 2026-12-27
 ### RU
 - Обновлён экран подписки: переключатель «Год / Месяц» и пробный период на карточке плана

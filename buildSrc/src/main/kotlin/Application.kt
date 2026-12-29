@@ -20,13 +20,13 @@ object Application {
 
     object AudioBook {
         const val id: String = "by.tigre.audiobook"
-        val version: Version = Version(1, 2, 0)
+        val version: Version = Version(1, 3, 0)
         const val name: String = "AudioBook"
     }
 
     object MusicPlayer {
         const val id: String = "by.tigre.musicplayer"
-        val version: Version = Version(1, 2, 0)
+        val version: Version = Version(1, 3, 0)
         const val name: String = "Music"
     }
 }

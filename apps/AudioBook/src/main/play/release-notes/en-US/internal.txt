@@ -1,1 +1,4 @@
-• Updated subscription screen: Year / Month switcher and a free trial on each plan
+• Updated player: the cover flies between mini and full player, swipe down to close
+• Seek bar and play button pick up the book cover color
+• Smoother library, chapter, and navigation animations
+• Player top bar is easier to read on the blurred cover

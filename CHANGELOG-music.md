@@ -3,6 +3,21 @@
 Формат: секция `## [X.Y.Z]` с подсекциями `### RU` и `### EN` (списки `- …`).
 Перед релизом заполните секцию для новой версии, запустите `.\scripts\prepare-release.ps1 music X.Y.Z`, закоммитьте и создайте тег `v.m.X.Y.Z`.
 
+## [1.3.0] - 2026-12-29
+### RU
+- Обновлён плеер: обложка перелетает между мини и полным плеером, свайп вниз закрывает плеер
+- Цвета ползунка и кнопки play подстраиваются под обложку; свечение в ритме баса
+- Обложка альбома перелетает в шапку альбома
+- Плавнее анимации каталога, очереди и навигации
+- Исправлен порядок «дальше / назад» после перестановки очереди
+
+### EN
+- Updated player: the cover flies between mini and full player, swipe down to close
+- Seek bar and play button pick up the cover color; cover glow pulses with the bass
+- Album cover flies into the album header
+- Smoother catalog, queue, and navigation animations
+- Fixed next/previous order after reordering the queue
+
 ## [1.2.0] - 2026-12-27
 ### RU
 - Обновлён экран подписки: переключатель «Год / Месяц» и пробный период на карточке плана

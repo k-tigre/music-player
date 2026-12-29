@@ -1,1 +1,5 @@
-• Updated subscription screen: Year / Month switcher and a free trial on each plan
+• Updated player: the cover flies between mini and full player, swipe down to close
+• Seek bar and play button pick up the cover color; cover glow pulses with the bass
+• Album cover flies into the album header
+• Smoother catalog, queue, and navigation animations
+• Fixed next/previous order after reordering the queue
