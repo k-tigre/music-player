@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import by.tigre.music.player.core.data.catalog.AlbumArtProvider
@@ -162,7 +163,8 @@ class AlbumListView(
                         leadingContent = {
                             CoverThumbnail(
                                 model = albumArtProvider.albumArtUri(album.id),
-                                modifier = Modifier.sharedCover(album.id),
+                                modifier = Modifier.sharedCover(album.id).clip(FlyingCoverShape),
+                                cornerRadius = 0.dp,
                             )
                         },
                         trailingContent = {

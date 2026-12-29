@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -151,8 +150,7 @@ class SongsListView(
         ) {
             CoverThumbnail(
                 model = albumArtProvider.albumArtUri(album.id),
-                // Relative corners: at the size of a list row they match the thumbnail the cover flies from.
-                modifier = Modifier.sharedCover(album.id).clip(RoundedCornerShape(percent = 15)),
+                modifier = Modifier.sharedCover(album.id).clip(FlyingCoverShape),
                 size = 136.dp,
                 cornerRadius = 0.dp,
             )

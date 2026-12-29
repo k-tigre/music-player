@@ -2,6 +2,7 @@ package by.tigre.music.player.core.presentation.catalog.view
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -62,6 +63,9 @@ class RootCatalogView(
         }
     }
 }
+
+/** Relative corners stay the same while the cover changes its size. In a list row they match the other thumbnails. */
+internal val FlyingCoverShape = RoundedCornerShape(percent = 15)
 
 /** The album cover flies between these two screens, so the screens themselves must not slide under it. */
 private fun isAlbumPair(child: CatalogChild, other: CatalogChild): Boolean =
