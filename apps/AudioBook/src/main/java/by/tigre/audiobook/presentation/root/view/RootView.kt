@@ -68,6 +68,8 @@ import by.tigre.media.platform.entitlements.EntitlementsRepository
 import by.tigre.media.platform.entitlements.Feature
 import by.tigre.media.platform.entitlements.FeatureAccess
 import by.tigre.media.platform.player.di.PlayerViewProvider
+import by.tigre.media.platform.player.view.CoverTransitionLayer
+import by.tigre.media.platform.player.view.CoverTransitionLayout
 import by.tigre.media.platform.player.view.PlayerView
 import by.tigre.media.platform.player.view.SmallPlayerView
 import by.tigre.media.platform.tools.platform.compose.ComposableView
@@ -75,11 +77,15 @@ import by.tigre.media.platform.tools.platform.compose.LocalStatusBarInsetHandled
 import by.tigre.media.platform.tools.platform.compose.view.BottomBarContainer
 import by.tigre.media.platform.tools.platform.compose.view.LocalBottomBarHeight
 import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
+import by.tigre.media.platform.tools.platform.compose.view.layerStackAnimator
+import com.arkivanov.decompose.FaultyDecomposeApi
 import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.stack.animation.fade
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
+import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import kotlinx.coroutines.flow.Flow
 
+@OptIn(FaultyDecomposeApi::class)
 class RootView(
     private val component: Root,
     private val nightTimerController: NightTimerController,
@@ -181,95 +187,106 @@ class RootView(
 
     @Composable
     private fun DrawMain() {
-        Children(
-            stack = component.mainComponent,
-            animation = stackAnimation(animator = fade())
-        ) {
-            when (val child = it.instance) {
-                is Root.MainComponentChild.Main -> DrawPages()
-                is Root.MainComponentChild.Player -> {
-                    val showFinishedOverlay by audiobookPlaybackController.bookFinishedBannerVisible.collectAsState()
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        playerViewProvider.createPlayerView(
-                            component = child.component,
-                            config = PlayerView.Config(
-                                emptyScreenAction = component::onShowCatalog,
-                                emptyScreenTitle = "No book selected",
-                                emptyScreenMessage = "Select a book to listen to",
-                                emptyScreenActionTitle = "Select from catalog",
-                                showOrderModeButton = false,
-                                actionsMode = PlayerView.ActionsMode.SeekButtons,
-                                seekBack1MinuteLabel = stringResource(R.string.player_seek_back_1_minute),
-                                seekBack15SecondsLabel = stringResource(R.string.player_seek_back_15_seconds),
-                                seekForward15SecondsLabel = stringResource(R.string.player_seek_forward_15_seconds),
-                                seekForward1MinuteLabel = stringResource(R.string.player_seek_forward_1_minute),
-                                seek15SecondsDurationCaption = stringResource(R.string.player_seek_duration_15_seconds),
-                                seek1MinuteDurationCaption = stringResource(R.string.player_seek_duration_1_minute),
-                                equalizerMenuLabel = stringResource(R.string.player_equalizer_menu),
-                                queueMenuLabel = stringResource(R.string.player_queue_menu),
-                            ),
-                            chapterTitleContent = { chapterTitle ->
-                                AudiobookChapterSelector(
-                                    controller = audiobookPlaybackController,
-                                    chapterTitle = chapterTitle,
-                                )
-                            },
-                            topBarContent = {
-                                val activeSpace by librarySpaceRepository.activeSpace.collectAsState()
-                                val spacesAccess = entitlementsRepository.access(Feature.BookSpaces)
-                                val showSpaceChip = spacesAccess != FeatureAccess.Unavailable && activeSpace != null
-                                AudiobookPlayerTopBar(
-                                    playerComponent = child.component,
-                                    nightTimerController = nightTimerController,
-                                    onShowCatalog = component::onShowCatalog,
-                                    onOpenNightTimerSettings = component::onOpenNightTimerSettings,
-                                    onOpenPlaybackSpeedSettings = component::onOpenPlaybackSpeedSettings,
-                                    onShowEqualizer = child.component::showEqualizer,
-                                    spaceChipLabel = activeSpace?.name.takeIf { showSpaceChip },
-                                    onSpaceChipClick = component::onSpaceChipClicked.takeIf { showSpaceChip },
-                                )
-                            },
-                        ).Draw(Modifier.fillMaxSize())
+        val activeScreen = component.mainComponent.subscribeAsState().value.active.instance
+        CoverTransitionLayout(Modifier.fillMaxSize()) {
+            Children(
+                stack = component.mainComponent,
+                animation = stackAnimation { child, otherChild, _ ->
+                    if (isMainPlayerPair(child.instance, otherChild.instance)) {
+                        layerStackAnimator(isFront = child.instance is Root.MainComponentChild.Player)
+                    } else {
+                        fade(animationSpec = tween(MotionDuration.SiblingMillis))
+                    }
+                },
+            ) {
+                CoverTransitionLayer(visible = isCoverTarget(it.instance, activeScreen)) {
+                    when (val child = it.instance) {
+                        is Root.MainComponentChild.Main -> DrawPages()
+                        is Root.MainComponentChild.Player -> {
+                            val showFinishedOverlay by audiobookPlaybackController.bookFinishedBannerVisible.collectAsState()
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                playerViewProvider.createPlayerView(
+                                    component = child.component,
+                                    config = PlayerView.Config(
+                                        emptyScreenAction = component::onShowCatalog,
+                                        emptyScreenTitle = "No book selected",
+                                        emptyScreenMessage = "Select a book to listen to",
+                                        emptyScreenActionTitle = "Select from catalog",
+                                        showOrderModeButton = false,
+                                        actionsMode = PlayerView.ActionsMode.SeekButtons,
+                                        seekBack1MinuteLabel = stringResource(R.string.player_seek_back_1_minute),
+                                        seekBack15SecondsLabel = stringResource(R.string.player_seek_back_15_seconds),
+                                        seekForward15SecondsLabel = stringResource(R.string.player_seek_forward_15_seconds),
+                                        seekForward1MinuteLabel = stringResource(R.string.player_seek_forward_1_minute),
+                                        seek15SecondsDurationCaption = stringResource(R.string.player_seek_duration_15_seconds),
+                                        seek1MinuteDurationCaption = stringResource(R.string.player_seek_duration_1_minute),
+                                        equalizerMenuLabel = stringResource(R.string.player_equalizer_menu),
+                                        queueMenuLabel = stringResource(R.string.player_queue_menu),
+                                    ),
+                                    chapterTitleContent = { chapterTitle ->
+                                        AudiobookChapterSelector(
+                                            controller = audiobookPlaybackController,
+                                            chapterTitle = chapterTitle,
+                                        )
+                                    },
+                                    topBarContent = {
+                                        val activeSpace by librarySpaceRepository.activeSpace.collectAsState()
+                                        val spacesAccess = entitlementsRepository.access(Feature.BookSpaces)
+                                        val showSpaceChip = spacesAccess != FeatureAccess.Unavailable && activeSpace != null
+                                        AudiobookPlayerTopBar(
+                                            playerComponent = child.component,
+                                            nightTimerController = nightTimerController,
+                                            onShowCatalog = component::onShowCatalog,
+                                            onOpenNightTimerSettings = component::onOpenNightTimerSettings,
+                                            onOpenPlaybackSpeedSettings = component::onOpenPlaybackSpeedSettings,
+                                            onShowEqualizer = child.component::showEqualizer,
+                                            spaceChipLabel = activeSpace?.name.takeIf { showSpaceChip },
+                                            onSpaceChipClick = component::onSpaceChipClicked.takeIf { showSpaceChip },
+                                        )
+                                    },
+                                ).Draw(Modifier.fillMaxSize())
 
-                        AnimatedVisibility(
-                            visible = showFinishedOverlay,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = 24.dp),
-                            enter = fadeIn(tween(MotionDuration.ListItemMillis)) +
-                                scaleIn(initialScale = 0.92f, animationSpec = tween(MotionDuration.ListItemMillis)),
-                            exit = fadeOut(tween(MotionDuration.ControlMillis)) +
-                                scaleOut(targetScale = 0.92f, animationSpec = tween(MotionDuration.ControlMillis)),
-                        ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.inverseSurface,
-                                tonalElevation = 4.dp,
-                                shape = MaterialTheme.shapes.medium,
-                            ) {
-                                Text(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                                    text = stringResource(R.string.player_book_finished_message),
-                                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                                )
+                                AnimatedVisibility(
+                                    visible = showFinishedOverlay,
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .padding(horizontal = 24.dp),
+                                    enter = fadeIn(tween(MotionDuration.ListItemMillis)) +
+                                        scaleIn(initialScale = 0.92f, animationSpec = tween(MotionDuration.ListItemMillis)),
+                                    exit = fadeOut(tween(MotionDuration.ControlMillis)) +
+                                        scaleOut(targetScale = 0.92f, animationSpec = tween(MotionDuration.ControlMillis)),
+                                ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.inverseSurface,
+                                        tonalElevation = 4.dp,
+                                        shape = MaterialTheme.shapes.medium,
+                                    ) {
+                                        Text(
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                            text = stringResource(R.string.player_book_finished_message),
+                                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                                        )
+                                    }
+                                }
                             }
                         }
+
+                        is Root.MainComponentChild.Equalizer ->
+                            playerViewProvider.createEqualizerView(child.component).Draw(Modifier.fillMaxSize())
+
+                        is Root.MainComponentChild.NightTimerSettings ->
+                            NightTimerSettingsScreen(
+                                controller = nightTimerController,
+                                onBack = component::onCloseNightTimerSettings,
+                            )
+
+                        is Root.MainComponentChild.PlaybackSpeedSettings ->
+                            PlaybackSpeedSettingsScreen(
+                                playerComponent = component.playerComponent,
+                                onBack = component::onClosePlaybackSpeedSettings,
+                            )
                     }
                 }
-
-                is Root.MainComponentChild.Equalizer ->
-                    playerViewProvider.createEqualizerView(child.component).Draw(Modifier.fillMaxSize())
-
-                is Root.MainComponentChild.NightTimerSettings ->
-                    NightTimerSettingsScreen(
-                        controller = nightTimerController,
-                        onBack = component::onCloseNightTimerSettings,
-                    )
-
-                is Root.MainComponentChild.PlaybackSpeedSettings ->
-                    PlaybackSpeedSettingsScreen(
-                        playerComponent = component.playerComponent,
-                        onBack = component::onClosePlaybackSpeedSettings,
-                    )
             }
         }
     }
@@ -390,6 +407,17 @@ class RootView(
         const val TAG = "CatalogScan"
     }
 }
+
+private fun isMainPlayerPair(
+    child: Root.MainComponentChild,
+    other: Root.MainComponentChild,
+): Boolean =
+    (child is Root.MainComponentChild.Main && other is Root.MainComponentChild.Player) ||
+        (child is Root.MainComponentChild.Player && other is Root.MainComponentChild.Main)
+
+/** While heading to the equalizer or the settings the cover stays where it is. */
+private fun isCoverTarget(screen: Root.MainComponentChild, active: Root.MainComponentChild): Boolean =
+    screen === active || !isMainPlayerPair(screen, active)
 
 /** Paints status bar in banner color; composed after player so it wins over transparent backdrop. */
 @Composable

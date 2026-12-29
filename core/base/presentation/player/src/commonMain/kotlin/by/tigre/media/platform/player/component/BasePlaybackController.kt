@@ -2,12 +2,16 @@ package by.tigre.media.platform.player.component
 
 import by.tigre.media.platform.playback.PlaybackPlayer
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 interface BasePlaybackController {
     val player: PlaybackPlayer
     val currentItem: Flow<PlayerItem?>
     val shuffleEnabled: Flow<Boolean>
     val repeatMode: Flow<RepeatMode>
+
+    /** Covers of the tracks next to the current one, decoded ahead so that skipping has something to show. */
+    val nearbyCovers: Flow<List<Any>> get() = emptyFlow()
 
     fun playNext()
     fun playPrev()

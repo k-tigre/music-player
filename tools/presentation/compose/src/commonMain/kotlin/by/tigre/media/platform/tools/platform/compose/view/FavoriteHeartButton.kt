@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import `by`.tigre.media.platform.tools.platform.compose.resources.Res
@@ -30,6 +31,7 @@ fun FavoriteHeartButton(
     isFavorite: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    inactiveTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val scale = remember { Animatable(1f) }
     var skipPulse by remember { mutableStateOf(true) }
@@ -37,7 +39,7 @@ fun FavoriteHeartButton(
         targetValue = if (isFavorite) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            inactiveTint
         },
         animationSpec = tween(MotionDuration.ControlMillis),
         label = "favoriteTint",

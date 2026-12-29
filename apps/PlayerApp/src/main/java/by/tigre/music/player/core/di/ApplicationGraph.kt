@@ -258,6 +258,19 @@ class ApplicationGraph(
             }
             override val shuffleEnabled = controller.shuffleEnabled
             override val repeatMode = controller.repeatMode.map { it.toUiRepeatMode() }
+
+            // List order: with shuffle on the guess may miss, then the cover is just loaded on demand.
+            override val nearbyCovers = controller.currentQueue.map { queue ->
+                val playing = queue.indexOfFirst { it.isPlaying }
+                if (playing < 0) {
+                    emptyList()
+                } else {
+                    listOf(playing + 1, playing - 1, playing + 2)
+                        .mapNotNull { queue.getOrNull(it) }
+                        .mapNotNull { albumArtProvider.albumArtUri(it.song.albumId) }
+                        .distinct()
+                }
+            }
             override fun playNext() {
                 if (controller.activePlaybackSource.value is ActivePlaybackSource.Overlay) {
                     eventAnalytics.trackEvent(

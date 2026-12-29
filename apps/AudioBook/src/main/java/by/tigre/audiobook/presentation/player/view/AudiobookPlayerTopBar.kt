@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +52,9 @@ fun AudiobookPlayerTopBar(
     val eqAvailable by playerComponent.playbackEqualizer.isAvailable.collectAsState()
     val nightUi by nightTimerController.uiState.collectAsState()
     val speed by requireNotNull(playerComponent.playbackSpeed).collectAsState()
+
+    // The bar lies on the blurred cover, the player picks a readable color for it.
+    val contentColor = LocalContentColor.current
 
     Row(
         modifier = modifier
@@ -100,6 +104,7 @@ fun AudiobookPlayerTopBar(
                 Text(
                     text = PlaybackSpeed.format(speed),
                     style = MaterialTheme.typography.labelLarge,
+                    color = contentColor,
                 )
             }
 
@@ -112,7 +117,7 @@ fun AudiobookPlayerTopBar(
                             nightUi.remainingSeconds % 60,
                         ),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = contentColor,
                         modifier = Modifier.widthIn(max = 72.dp),
                         maxLines = 1,
                     )

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,6 +68,7 @@ fun MusicPlayerFavoriteTopBar(
             if (currentSong != null) {
                 FavoriteHeartButton(
                     isFavorite = currentSong.id in favoriteIds,
+                    inactiveTint = LocalContentColor.current,
                     onClick = {
                         scope.launch {
                             val isFavorite = favoritesRepository.toggle(currentSong.id)

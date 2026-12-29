@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -46,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -53,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import by.tigre.media.platform.playback.AppPlaybackVolume
@@ -64,6 +67,7 @@ import by.tigre.media.platform.player.component.PlayerItem
 import by.tigre.media.platform.player.component.SmallPlayerComponent
 import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
+import by.tigre.media.platform.tools.platform.compose.view.rememberAppIconPainter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,7 +79,8 @@ class SmallPlayerView(
 
     @Composable
     override fun Draw(modifier: Modifier) {
-        val current = component.currentItem.collectAsState().value
+        val current = rememberPlayerStage(component.currentItem.collectAsState().value)
+        PreloadCovers(component.nearbyCovers)
         val motion = remember { TrackMotion() }
         var displayed by remember { mutableStateOf(current) }
         if (current != null) {
@@ -83,7 +88,7 @@ class SmallPlayerView(
         }
         val visibility = remember { MutableTransitionState(current != null) }
         visibility.targetState = current != null
-        val item = displayed ?: return
+        val stage = displayed ?: return
         AnimatedVisibility(
             visibleState = visibility,
             modifier = modifier,
@@ -118,10 +123,10 @@ class SmallPlayerView(
                     ) {
                         DrawItem(
                             modifier = Modifier.animateContentSize(tween(MotionDuration.SiblingMillis)),
-                            item = item,
+                            stage = stage,
                             motion = motion,
                         )
-                        DrawActions(item, motion)
+                        DrawActions(stage.item, motion)
                     }
                 }
 
@@ -131,28 +136,52 @@ class SmallPlayerView(
     }
 
     @Composable
-    private fun DrawItem(modifier: Modifier, item: PlayerItem, motion: TrackMotion) {
+    private fun DrawItem(modifier: Modifier, stage: PlayerStage, motion: TrackMotion) {
+        val item = stage.item
+        val fromEnd = motion.entersFromEnd(item.motionIdentity())
+        val placeholder = rememberAppIconPainter()
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .clickable { component.showPlayerView() },
+                .clickable { component.showPlayerView() }
+                .padding(top = 16.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TrackMotionContent(
+            Box(
+                modifier = Modifier
+                    .size(CoverSize)
+                    .sharedCover(item.motionIdentity())
+                    .coverSurface(),
+            ) {
+                OverlayCrossfade(
+                    targetState = stage.art,
+                    durationMillis = MotionDuration.SiblingMillis,
+                    modifier = Modifier.fillMaxSize(),
+                ) { art ->
+                    CoverArtImage(art = art, placeholder = placeholder, modifier = Modifier.fillMaxSize())
+                }
+            }
+
+            TrackTextMotion(
                 item = item,
-                motion = motion,
-                modifier = Modifier.weight(1f),
+                fromEnd = fromEnd,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
             ) { animatedItem ->
-                Column {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        modifier = Modifier.padding(top = 16.dp),
                         text = animatedItem.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
 
                     Text(
-                        modifier = Modifier.padding(top = 2.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(top = 2.dp),
                         text = animatedItem.subtitle,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -369,6 +398,7 @@ class SmallPlayerView(
                     role = Role.Button
                     this.contentDescription = contentDescription
                 }
+                .clip(MaterialTheme.shapes.large)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -411,6 +441,7 @@ class SmallPlayerView(
     )
 
     private companion object {
+        private val CoverSize = 48.dp
         private val SeekControlIconAreaSize = 36.dp
         private val SeekControlIconSize = 22.dp
         private val SeekControlSlotMinWidth = 40.dp

@@ -1,20 +1,21 @@
 package by.tigre.media.platform.player.view
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.defaultMinSize
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FastForward
@@ -40,10 +42,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,6 +57,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import by.tigre.media.platform.tools.platform.compose.view.rememberAppIconPainter
 import androidx.compose.ui.platform.LocalDensity
@@ -84,22 +90,35 @@ class PlayerView(
     override fun Draw(modifier: Modifier) {
         val current = component.currentItem.collectAsState().value
         val motion = remember { TrackMotion() }
-        val showBackdrop = current != null && config.dynamicBackdropEnabled && !current.isExternal
+        val stage = rememberPlayerStage(current)
+        PreloadCovers(component.nearbyCovers)
+        val showBackdrop = stage != null && config.dynamicBackdropEnabled && !stage.item.isExternal
 
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface),
+        ) {
             if (showBackdrop) {
                 PlayerBackdrop(
-                    coverModel = current.coverUri,
+                    art = stage.art,
                     modifier = Modifier.fillMaxSize(),
                     edgeToEdge = true,
                 ) {}
             }
 
             Column(modifier = Modifier.fillMaxSize()) {
-                if (topBarContent != null) {
-                    topBarContent()
-                } else {
-                    DrawDefaultTopBar()
+                val topBarColor by animateColorAsState(
+                    targetValue = topBarContentColor(stage?.art?.dominantColor.takeIf { showBackdrop }),
+                    animationSpec = tween(MotionDuration.MediaMillis),
+                    label = "topBarContentColor",
+                )
+                CompositionLocalProvider(LocalContentColor provides topBarColor) {
+                    if (topBarContent != null) {
+                        topBarContent()
+                    } else {
+                        DrawDefaultTopBar()
+                    }
                 }
 
                 Box(
@@ -109,13 +128,13 @@ class PlayerView(
                         .navigationBarsPadding(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (current != null) {
+                    if (stage != null) {
                         DrawItem(
                             modifier = Modifier.fillMaxSize(),
-                            item = current,
+                            stage = stage,
                             motion = motion,
                         )
-                    } else {
+                    } else if (current == null) {
                         EmptyScreen(
                             reloadAction = config.emptyScreenAction,
                             title = config.emptyScreenTitle,
@@ -126,6 +145,14 @@ class PlayerView(
                 }
             }
         }
+    }
+
+    /** The top bar lies right on the blurred cover, so theme colors may not be readable there. */
+    @Composable
+    private fun topBarContentColor(backdropColor: Color?): Color = when {
+        backdropColor == null -> MaterialTheme.colorScheme.onSurface
+        backdropColor.isBright() -> Color.Black.copy(alpha = 0.87f)
+        else -> Color.White
     }
 
     @Composable
@@ -197,7 +224,8 @@ class PlayerView(
     }
 
     @Composable
-    private fun BoxScope.DrawItem(modifier: Modifier, item: PlayerItem, motion: TrackMotion) {
+    private fun DrawItem(modifier: Modifier, stage: PlayerStage, motion: TrackMotion) {
+        val fromEnd = motion.entersFromEnd(stage.item.motionIdentity())
         var seekFlash by remember { mutableStateOf("") }
         var seekFlashId by remember { mutableIntStateOf(0) }
         val seekFlashVisibility = remember { MutableTransitionState(false) }
@@ -212,49 +240,59 @@ class PlayerView(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp),
         ) {
-            TrackMotionContent(
-                item = item,
-                motion = motion,
+            CoverStage(
+                stage = stage,
+                fromEnd = fromEnd,
+                isPlaying = component.state.collectAsState().value == BasePlayerComponent.State.Playing,
+                swipeEnabled = config.actionsMode == ActionsMode.ChapterButtons,
+                onNext = {
+                    motion.onNext()
+                    component.next()
+                },
+                onPrevious = {
+                    motion.onPrevious()
+                    component.prev()
+                },
+                placeholder = rememberAppIconPainter(),
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+            )
+
+            TrackTextMotion(
+                item = stage.item,
+                fromEnd = fromEnd,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
             ) { animatedItem ->
-                Column(modifier = Modifier.fillMaxSize()) {
-                    val coverPlaceholder = rememberAppIconPainter()
-                    CrossfadeAsyncImage(
-                        model = if (animatedItem.isExternal) null else animatedItem.coverUri,
-                        contentDescription = "",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(1f),
-                        placeholder = coverPlaceholder,
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(),
+                ) {
+                    if (chapterTitleContent != null) {
+                        chapterTitleContent.invoke(animatedItem.title)
+                    } else {
+                        Text(
+                            text = animatedItem.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            maxLines = 1,
+                            modifier = Modifier.basicMarquee(),
+                        )
+                    }
+
+                    Text(
+                        text = animatedItem.subtitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
 
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .animateContentSize(),
-                    ) {
-                        if (chapterTitleContent != null) {
-                            chapterTitleContent.invoke(animatedItem.title)
-                        } else {
-                            Text(
-                                text = animatedItem.title,
-                                style = MaterialTheme.typography.headlineMedium,
-                            )
-                        }
-
-                        Text(
-                            text = animatedItem.subtitle,
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-
-                        if (animatedItem.canReturnToQueue && config.returnToQueueLabel != null) {
-                            TextButton(onClick = component::returnToQueue) {
-                                Text(text = config.returnToQueueLabel)
-                            }
+                    if (animatedItem.canReturnToQueue && config.returnToQueueLabel != null) {
+                        TextButton(onClick = component::returnToQueue) {
+                            Text(text = config.returnToQueueLabel)
                         }
                     }
                 }
@@ -275,17 +313,15 @@ class PlayerView(
             }
 
             DrawProgress(Modifier.padding(top = 16.dp))
-            Spacer(modifier = Modifier.weight(0.5f))
             DrawActions(
-                modifier = Modifier,
-                item = item,
+                modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
+                item = stage.item,
                 motion = motion,
                 onSeekFlash = { label ->
                     seekFlash = label
                     seekFlashId += 1
                 },
             )
-            Spacer(modifier = Modifier.weight(1f))
         }
     }
 
@@ -524,6 +560,7 @@ class PlayerView(
                     role = Role.Button
                     this.contentDescription = contentDescription
                 }
+                .clip(MaterialTheme.shapes.large)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

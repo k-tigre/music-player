@@ -17,28 +17,27 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 
-private const val BackdropColorCrossfadeMillis = 400
+private const val BackdropCrossfadeMillis = 600
 
 @Composable
-fun PlayerBackdrop(
-    coverModel: Any?,
+internal fun PlayerBackdrop(
+    art: CoverArt?,
     modifier: Modifier = Modifier,
     edgeToEdge: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
-    val dominantColor = rememberDominantCoverColor(coverModel)
+    val dominantColor = art?.dominantColor
     val surfaceColor = MaterialTheme.colorScheme.surface
     val targetBaseColor = dominantColor ?: MaterialTheme.colorScheme.primaryContainer
     val baseColor by animateColorAsState(
         targetValue = targetBaseColor,
-        animationSpec = tween(BackdropColorCrossfadeMillis),
+        animationSpec = tween(BackdropCrossfadeMillis),
         label = "playerBackdropBaseColor",
     )
-    val hasCover = coverModel != null
+    val hasCover = art != null
 
     val gradientStops = backdropGradientStops(
         baseColor = baseColor,
@@ -51,21 +50,22 @@ fun PlayerBackdrop(
 
     PlayerBackdropSystemBarEffect(
         statusBarColor = Color.Transparent,
-        lightStatusBarIcons = statusBarSampleColor.luminance() > 0.5f,
+        lightStatusBarIcons = statusBarSampleColor.isBright(),
         enabled = edgeToEdge,
     )
 
     Box(modifier = modifier.fillMaxSize().clipToBounds()) {
         if (hasCover) {
-            CrossfadeAsyncImage(
-                model = coverModel,
-                contentDescription = null,
+            OverlayCrossfade(
+                targetState = art,
+                durationMillis = BackdropCrossfadeMillis,
                 modifier = Modifier
                     .fillMaxSize()
                     .scale(1.25f)
                     .blur(40.dp),
-                contentScale = ContentScale.Crop,
-            )
+            ) { shownArt ->
+                CoverArtImage(art = shownArt, placeholder = null, modifier = Modifier.fillMaxSize())
+            }
         }
 
         Box(
@@ -98,12 +98,12 @@ private fun backdropGradientStops(
     return arrayOf(
         0f to topVignette,
         0.12f to baseColor.copy(alpha = if (isDark) 0.14f else 0.10f),
-        0.55f to Color.Transparent,
-        0.72f to surfaceColor.copy(alpha = if (isDark) 0.50f else 0.62f),
-        0.88f to surfaceColor.copy(alpha = if (isDark) 0.76f else 0.84f),
+        0.46f to Color.Transparent,
+        0.62f to surfaceColor.copy(alpha = if (isDark) 0.50f else 0.62f),
+        0.82f to surfaceColor.copy(alpha = if (isDark) 0.76f else 0.84f),
         1f to surfaceColor.copy(alpha = if (isDark) 0.92f else 0.97f),
     )
 }
 
-private fun Color.luminance(): Float =
-    0.2126f * red + 0.7152f * green + 0.0722f * blue
+internal fun Color.isBright(): Boolean =
+    0.2126f * red + 0.7152f * green + 0.0722f * blue > 0.5f

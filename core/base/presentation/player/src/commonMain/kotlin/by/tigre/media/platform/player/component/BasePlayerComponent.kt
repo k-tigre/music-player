@@ -11,11 +11,13 @@ import by.tigre.media.platform.tools.analytics.common.CommonEventAnalytics
 import by.tigre.media.platform.tools.analytics.common.CommonEvents
 import by.tigre.media.platform.tools.coroutines.extensions.throttleFirst
 import by.tigre.media.platform.tools.coroutines.extensions.withLatestFrom
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -25,6 +27,7 @@ import kotlin.math.abs
 interface BasePlayerComponent {
 
     val currentItem: StateFlow<PlayerItem?>
+    val nearbyCovers: Flow<List<Any>> get() = emptyFlow()
     val position: StateFlow<Position>
     val fraction: StateFlow<Float>
     val state: StateFlow<State>
@@ -74,7 +77,9 @@ internal class BasePlayerComponentImpl(
 
     private val seekAction = MutableSharedFlow<Float>(extraBufferCapacity = 1)
     override val currentItem: StateFlow<PlayerItem?> = basePlaybackController.currentItem
-        .stateIn(this, SharingStarted.WhileSubscribed(), initialValue = null)
+        // Eager: the full player must know the track in its first frame, or it opens with the empty screen.
+        .stateIn(this, SharingStarted.Eagerly, initialValue = null)
+    override val nearbyCovers: Flow<List<Any>> = basePlaybackController.nearbyCovers
     override val state = MutableStateFlow(State.Paused)
     override val position = MutableStateFlow(Position("", "", ""))
     override val fraction = MutableStateFlow(0f)

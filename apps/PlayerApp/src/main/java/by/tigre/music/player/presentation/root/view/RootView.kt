@@ -4,7 +4,6 @@ import android.Manifest
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +48,8 @@ import by.tigre.music.player.core.data.playlist.AddToPlaylistCoordinator
 import by.tigre.music.player.core.data.playlist.PlaylistRepository
 import by.tigre.music.player.core.presentation.catalog.di.CatalogViewProvider
 import by.tigre.media.platform.player.di.PlayerViewProvider
+import by.tigre.media.platform.player.view.CoverTransitionLayer
+import by.tigre.media.platform.player.view.CoverTransitionLayout
 import by.tigre.media.platform.player.view.PlayerView
 import by.tigre.music.player.core.presentation.playlist.current.di.CurrentQueueViewProvider
 import by.tigre.music.player.core.presentation.playlist.library.di.PlaylistsViewProvider
@@ -68,11 +69,11 @@ import by.tigre.media.platform.tools.platform.compose.view.BottomBarContainer
 import by.tigre.media.platform.tools.platform.compose.view.BottomBarNavigationBarInsets
 import by.tigre.media.platform.tools.platform.compose.view.LocalBottomBarHeight
 import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
+import by.tigre.media.platform.tools.platform.compose.view.layerStackAnimator
 import by.tigre.media.platform.tools.platform.compose.view.tabSlideAnimator
 import com.arkivanov.decompose.FaultyDecomposeApi
 import com.arkivanov.decompose.extensions.compose.stack.Children
 import com.arkivanov.decompose.extensions.compose.stack.animation.fade
-import com.arkivanov.decompose.extensions.compose.stack.animation.slide
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -141,49 +142,51 @@ class RootView(
             }
         }
 
-        Children(
-            stack = component.mainComponent,
-            animation = stackAnimation { child, otherChild, _ ->
-                val betweenMainAndPlayer = isMainPlayerPair(child.instance, otherChild.instance)
-                if (betweenMainAndPlayer) {
-                    slide(
-                        animationSpec = tween(MotionDuration.PlayerLayerMillis),
-                        orientation = Orientation.Vertical,
-                    )
-                } else {
-                    fade(animationSpec = tween(MotionDuration.SiblingMillis))
-                }
-            },
-        ) {
-            when (val child = it.instance) {
-                is Root.MainComponentChild.Main -> DrawPages()
-                is Root.MainComponentChild.Player -> {
-                    val playerConfig = PlayerView.Config(
-                        emptyScreenAction = {},
-                        emptyScreenTitle = stringResource(R.string.player_queue_empty_title),
-                        emptyScreenMessage = stringResource(R.string.player_queue_empty_message),
-                        emptyScreenActionTitle = stringResource(R.string.player_queue_empty_action),
-                        returnToQueueLabel = stringResource(R.string.cd_return_to_queue),
-                    )
-                    playerViewProvider.createPlayerView(
-                        component = child.component,
-                        config = playerConfig,
-                        topBarContent = {
-                            MusicPlayerFavoriteTopBar(
-                                component = child.component,
-                                playbackController = playbackController,
-                                favoritesRepository = favoritesRepository,
-                                eventAnalytics = eventAnalytics,
+        val activeScreen = component.mainComponent.subscribeAsState().value.active.instance
+        CoverTransitionLayout(Modifier.fillMaxSize()) {
+            Children(
+                stack = component.mainComponent,
+                animation = stackAnimation { child, otherChild, _ ->
+                    val betweenMainAndPlayer = isMainPlayerPair(child.instance, otherChild.instance)
+                    if (betweenMainAndPlayer) {
+                        layerStackAnimator(isFront = child.instance is Root.MainComponentChild.Player)
+                    } else {
+                        fade(animationSpec = tween(MotionDuration.SiblingMillis))
+                    }
+                },
+            ) {
+                CoverTransitionLayer(visible = isCoverTarget(it.instance, activeScreen)) {
+                    when (val child = it.instance) {
+                        is Root.MainComponentChild.Main -> DrawPages()
+                        is Root.MainComponentChild.Player -> {
+                            val playerConfig = PlayerView.Config(
+                                emptyScreenAction = {},
+                                emptyScreenTitle = stringResource(R.string.player_queue_empty_title),
+                                emptyScreenMessage = stringResource(R.string.player_queue_empty_message),
+                                emptyScreenActionTitle = stringResource(R.string.player_queue_empty_action),
+                                returnToQueueLabel = stringResource(R.string.cd_return_to_queue),
                             )
-                        },
-                    ).Draw(Modifier.fillMaxSize())
+                            playerViewProvider.createPlayerView(
+                                component = child.component,
+                                config = playerConfig,
+                                topBarContent = {
+                                    MusicPlayerFavoriteTopBar(
+                                        component = child.component,
+                                        playbackController = playbackController,
+                                        favoritesRepository = favoritesRepository,
+                                        eventAnalytics = eventAnalytics,
+                                    )
+                                },
+                            ).Draw(Modifier.fillMaxSize())
+                        }
+
+                        is Root.MainComponentChild.Equalizer ->
+                            playerViewProvider.createEqualizerView(child.component).Draw(Modifier.fillMaxSize())
+
+                        is Root.MainComponentChild.Settings ->
+                            SettingsView(child.component).Draw(Modifier.fillMaxSize())
+                    }
                 }
-
-                is Root.MainComponentChild.Equalizer ->
-                    playerViewProvider.createEqualizerView(child.component).Draw(Modifier.fillMaxSize())
-
-                is Root.MainComponentChild.Settings ->
-                    SettingsView(child.component).Draw(Modifier.fillMaxSize())
             }
         }
 
@@ -432,6 +435,10 @@ private fun isMainPlayerPair(
 ): Boolean =
     (child is Root.MainComponentChild.Main && other is Root.MainComponentChild.Player) ||
         (child is Root.MainComponentChild.Player && other is Root.MainComponentChild.Main)
+
+/** While heading to the equalizer or the settings the cover stays where it is. */
+private fun isCoverTarget(screen: Root.MainComponentChild, active: Root.MainComponentChild): Boolean =
+    screen === active || !isMainPlayerPair(screen, active)
 
 private fun pageIndex(child: Root.PageComponentChild): Int = when (child) {
     is Root.PageComponentChild.Queue -> 0
