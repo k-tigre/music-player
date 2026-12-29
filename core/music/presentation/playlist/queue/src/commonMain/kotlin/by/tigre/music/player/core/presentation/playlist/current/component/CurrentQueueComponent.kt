@@ -44,6 +44,9 @@ interface CurrentQueueComponent {
     val nameError: StateFlow<Boolean>
     val favoriteIds: StateFlow<Set<Song.Id>>
 
+    /** Whether the current track sounds right now; [NowPlayingQueueEntry.isPlaying] stays true on pause. */
+    val isPlaybackActive: StateFlow<Boolean>
+
     fun retry()
     fun onSongClicked(entry: NowPlayingQueueEntry)
     fun onOverlayReturnToQueueClicked()
@@ -79,6 +82,8 @@ interface CurrentQueueComponent {
         private val addToPlaylistCoordinator: AddToPlaylistCoordinator = dependency.addToPlaylistCoordinator
         private val favoritesRepository: FavoritesRepository = dependency.favoritesRepository
         private val eventAnalytics: MusicEventAnalytics = dependency.eventAnalytics
+
+        override val isPlaybackActive: StateFlow<Boolean> = playbackController.isPlaying
 
         override val favoriteIds: StateFlow<Set<Song.Id>> = favoritesRepository.favoriteIds
             .stateIn(

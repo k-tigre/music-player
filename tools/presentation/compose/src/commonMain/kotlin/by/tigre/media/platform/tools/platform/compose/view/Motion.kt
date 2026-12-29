@@ -1,12 +1,10 @@
 package by.tigre.media.platform.tools.platform.compose.view
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.zIndex
 import com.arkivanov.decompose.extensions.compose.stack.animation.Direction
 import com.arkivanov.decompose.extensions.compose.stack.animation.StackAnimator
 import com.arkivanov.decompose.extensions.compose.stack.animation.isEnter
@@ -53,31 +51,21 @@ fun tabSlideAnimator(
 }
 
 /**
- * Opens a screen over another one: the front layer rises and fades in, the back one recedes; closing runs it back.
- * [isFront] is the role of the screen, not its place in the stack: AudioBook keeps the player at the root.
- * Only draw-time transforms are used. The layout stays final, so shared elements fly straight to their place.
+ * The old screen fades out completely before the new one appears, so their texts never mix.
+ * Draw-only on purpose: a shared cover lands on a layout position, which must not move meanwhile.
  */
-fun layerStackAnimator(
-    isFront: Boolean,
-    durationMillis: Int = MotionDuration.PlayerLayerMillis,
-): StackAnimator =
-    stackAnimator(tween(durationMillis, easing = FastOutSlowInEasing)) { factor, _, content ->
-        val hidden = abs(factor)
+fun fadeThroughAnimator(durationMillis: Int = MotionDuration.ListItemMillis): StackAnimator =
+    stackAnimator(tween(durationMillis)) { factor, _, content ->
         content(
-            Modifier
-                .zIndex(if (isFront) 1f else 0f)
-                .graphicsLayer {
-                    if (isFront) {
-                        // Opaque halfway through: two half-transparent screens would mix their texts.
-                        alpha = ((1f - hidden) * 2f).coerceAtMost(1f)
-                        translationY = size.height * 0.14f * hidden
-                    } else {
-                        scaleX = 1f - 0.06f * hidden
-                        scaleY = 1f - 0.06f * hidden
-                    }
-                },
+            Modifier.graphicsLayer {
+                val hidden = abs(factor)
+                alpha = (1f - hidden * 2f).coerceAtLeast(0f)
+                translationY = size.height * FadeThroughTravel * hidden
+            }
         )
     }
+
+private const val FadeThroughTravel = 0.03f
 
 private fun Modifier.motionOffset(factor: Float, orientation: Orientation): Modifier =
     layout { measurable, constraints ->

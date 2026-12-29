@@ -41,6 +41,9 @@ kotlin {
             implementation(project(Project.Core.Base.Data.Playback.name))
             implementation(TigreLogger.Artifact.Core.notation)
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
         androidMain.dependencies {
             implementation(Library.ActivityCompose.notation)
             implementation(Library.AndroidXPalette.notation)

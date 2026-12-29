@@ -68,24 +68,23 @@ import by.tigre.media.platform.entitlements.EntitlementsRepository
 import by.tigre.media.platform.entitlements.Feature
 import by.tigre.media.platform.entitlements.FeatureAccess
 import by.tigre.media.platform.player.di.PlayerViewProvider
-import by.tigre.media.platform.player.view.CoverTransitionLayer
-import by.tigre.media.platform.player.view.CoverTransitionLayout
 import by.tigre.media.platform.player.view.PlayerView
 import by.tigre.media.platform.player.view.SmallPlayerView
 import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.LocalStatusBarInsetHandled
 import by.tigre.media.platform.tools.platform.compose.view.BottomBarContainer
+import by.tigre.media.platform.tools.platform.compose.view.CoverLayer
+import by.tigre.media.platform.tools.platform.compose.view.CoverTransitionLayer
+import by.tigre.media.platform.tools.platform.compose.view.CoverTransitionLayout
 import by.tigre.media.platform.tools.platform.compose.view.LocalBottomBarHeight
 import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
-import by.tigre.media.platform.tools.platform.compose.view.layerStackAnimator
-import com.arkivanov.decompose.FaultyDecomposeApi
+import by.tigre.media.platform.tools.platform.compose.view.SheetLayerRole
+import by.tigre.media.platform.tools.platform.compose.view.SheetStackAnimation
+import by.tigre.media.platform.tools.platform.compose.view.SheetState
 import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.fade
-import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import kotlinx.coroutines.flow.Flow
 
-@OptIn(FaultyDecomposeApi::class)
 class RootView(
     private val component: Root,
     private val nightTimerController: NightTimerController,
@@ -188,18 +187,13 @@ class RootView(
     @Composable
     private fun DrawMain() {
         val activeScreen = component.mainComponent.subscribeAsState().value.active.instance
+        val playerSheet = remember { SheetState(onClose = component::onShowCatalog) }
         CoverTransitionLayout(Modifier.fillMaxSize()) {
             Children(
                 stack = component.mainComponent,
-                animation = stackAnimation { child, otherChild, _ ->
-                    if (isMainPlayerPair(child.instance, otherChild.instance)) {
-                        layerStackAnimator(isFront = child.instance is Root.MainComponentChild.Player)
-                    } else {
-                        fade(animationSpec = tween(MotionDuration.SiblingMillis))
-                    }
-                },
+                animation = remember { SheetStackAnimation(playerSheet, ::sheetLayerRole) },
             ) {
-                CoverTransitionLayer(visible = isCoverTarget(it.instance, activeScreen)) {
+                CoverTransitionLayer(coverLayer(it.instance, activeScreen, playerSheet.isPeeking)) {
                     when (val child = it.instance) {
                         is Root.MainComponentChild.Main -> DrawPages()
                         is Root.MainComponentChild.Player -> {
@@ -415,9 +409,22 @@ private fun isMainPlayerPair(
     (child is Root.MainComponentChild.Main && other is Root.MainComponentChild.Player) ||
         (child is Root.MainComponentChild.Player && other is Root.MainComponentChild.Main)
 
+private fun sheetLayerRole(screen: Root.MainComponentChild): SheetLayerRole = when (screen) {
+    is Root.MainComponentChild.Main -> SheetLayerRole.Base
+    is Root.MainComponentChild.Player -> SheetLayerRole.Sheet
+    else -> SheetLayerRole.Overlay
+}
+
 /** While heading to the equalizer or the settings the cover stays where it is. */
-private fun isCoverTarget(screen: Root.MainComponentChild, active: Root.MainComponentChild): Boolean =
-    screen === active || !isMainPlayerPair(screen, active)
+private fun coverLayer(
+    screen: Root.MainComponentChild,
+    active: Root.MainComponentChild,
+    isPlayerPulled: Boolean,
+): CoverLayer = when {
+    screen === active || !isMainPlayerPair(screen, active) -> CoverLayer.Target
+    isPlayerPulled && screen is Root.MainComponentChild.Main -> CoverLayer.Peeking
+    else -> CoverLayer.Leaving
+}
 
 /** Paints status bar in banner color; composed after player so it wins over transparent backdrop. */
 @Composable

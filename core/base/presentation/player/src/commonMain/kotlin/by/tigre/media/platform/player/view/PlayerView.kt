@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FastForward
@@ -76,6 +77,7 @@ import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.statusBarsPaddingUnlessHandled
 import by.tigre.media.platform.tools.platform.compose.view.EmptyScreen
 import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
+import by.tigre.media.platform.tools.platform.compose.view.sheetDraggable
 import kotlinx.coroutines.delay
 
 
@@ -93,10 +95,15 @@ class PlayerView(
         val stage = rememberPlayerStage(current)
         PreloadCovers(component.nearbyCovers)
         val showBackdrop = stage != null && config.dynamicBackdropEnabled && !stage.item.isExternal
+        val accent by animateCoverAccent(
+            art = stage?.art.takeIf { showBackdrop },
+            background = MaterialTheme.colorScheme.surface,
+        )
 
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .sheetDraggable()
                 .background(MaterialTheme.colorScheme.surface),
         ) {
             if (showBackdrop) {
@@ -133,6 +140,7 @@ class PlayerView(
                             modifier = Modifier.fillMaxSize(),
                             stage = stage,
                             motion = motion,
+                            accent = accent,
                         )
                     } else if (current == null) {
                         EmptyScreen(
@@ -224,7 +232,7 @@ class PlayerView(
     }
 
     @Composable
-    private fun DrawItem(modifier: Modifier, stage: PlayerStage, motion: TrackMotion) {
+    private fun DrawItem(modifier: Modifier, stage: PlayerStage, motion: TrackMotion, accent: Color) {
         val fromEnd = motion.entersFromEnd(stage.item.motionIdentity())
         var seekFlash by remember { mutableStateOf("") }
         var seekFlashId by remember { mutableIntStateOf(0) }
@@ -308,15 +316,17 @@ class PlayerView(
                     SeekFlashLabel(
                         visibleState = seekFlashVisibility,
                         label = seekFlash,
+                        color = accent,
                     )
                 }
             }
 
-            DrawProgress(Modifier.padding(top = 16.dp))
+            DrawProgress(Modifier.padding(top = 16.dp), accent)
             DrawActions(
                 modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
                 item = stage.item,
                 motion = motion,
+                accent = accent,
                 onSeekFlash = { label ->
                     seekFlash = label
                     seekFlashId += 1
@@ -326,14 +336,15 @@ class PlayerView(
     }
 
     @Composable
-    private fun DrawProgress(modifier: Modifier) {
+    private fun DrawProgress(modifier: Modifier, accent: Color) {
         val fraction = component.fraction.collectAsState()
 
         PlayerProgressSlider(
             fraction = fraction.value,
             onSeekTo = component::seekTo,
             onSeekCommitted = component::onSeekCommitted,
-            modifier = modifier.fillMaxWidth()
+            modifier = modifier.fillMaxWidth(),
+            color = accent,
         )
 
         Row(
@@ -361,10 +372,11 @@ class PlayerView(
         modifier: Modifier,
         item: PlayerItem,
         motion: TrackMotion,
+        accent: Color,
         onSeekFlash: (String) -> Unit,
     ) {
         if (config.actionsMode == ActionsMode.SeekButtons) {
-            DrawSeekActions(modifier, onSeekFlash)
+            DrawSeekActions(modifier, accent, onSeekFlash)
             return
         }
 
@@ -388,6 +400,8 @@ class PlayerView(
                     imageVector = Icons.Default.Shuffle,
                     iconSize = 28.dp,
                     containerSize = 48.dp,
+                    activeIconTint = accent,
+                    activeBackground = accent.copy(alpha = 0.2f),
                 )
             } else {
                 Spacer(modifier = Modifier.size(56.dp))
@@ -416,7 +430,10 @@ class PlayerView(
                 } else {
                     component::play
                 },
-                iconSize = 56.dp,
+                iconSize = 40.dp,
+                tint = accent.contentColor(),
+                containerColor = accent,
+                containerSize = PlayButtonSize,
             )
 
             IconButton(
@@ -446,6 +463,8 @@ class PlayerView(
                     },
                     iconSize = 28.dp,
                     containerSize = 48.dp,
+                    activeIconTint = accent,
+                    activeBackground = accent.copy(alpha = 0.2f),
                 )
             } else {
                 Spacer(modifier = Modifier.size(56.dp))
@@ -454,7 +473,7 @@ class PlayerView(
     }
 
     @Composable
-    private fun DrawSeekActions(modifier: Modifier, onSeekFlash: (String) -> Unit) {
+    private fun DrawSeekActions(modifier: Modifier, accent: Color, onSeekFlash: (String) -> Unit) {
         val state = component.state.collectAsState()
         val isPlaying = state.value == BasePlayerComponent.State.Playing
 
@@ -487,11 +506,16 @@ class PlayerView(
                 contentDescription = if (isPlaying) "Pause" else "Play",
                 caption = null,
             ) {
-                AnimatedPlayPauseIcon(
-                    isPlaying = isPlaying,
-                    iconSize = SeekControlIconSize,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize().background(accent, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedPlayPauseIcon(
+                        isPlaying = isPlaying,
+                        iconSize = SeekPlayIconSize,
+                        tint = accent.contentColor(),
+                    )
+                }
             }
             SeekControlSlot(
                 onClick = {
@@ -593,6 +617,8 @@ class PlayerView(
     private companion object {
         private val SeekControlIconAreaSize = 48.dp
         private val SeekControlIconSize = 40.dp
+        private val SeekPlayIconSize = 30.dp
+        private val PlayButtonSize = 68.dp
         private val SeekControlSlotMinWidth = 56.dp
     }
 
@@ -626,6 +652,7 @@ class PlayerView(
 private fun SeekFlashLabel(
     visibleState: MutableTransitionState<Boolean>,
     label: String,
+    color: Color,
 ) {
     AnimatedVisibility(
         visibleState = visibleState,
@@ -636,7 +663,7 @@ private fun SeekFlashLabel(
         Text(
             text = label,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = color,
         )
     }
 }

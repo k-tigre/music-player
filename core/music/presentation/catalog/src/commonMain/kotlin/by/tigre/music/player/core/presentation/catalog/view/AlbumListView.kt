@@ -39,6 +39,7 @@ import by.tigre.media.platform.tools.platform.compose.view.ErrorScreen
 import by.tigre.media.platform.tools.platform.compose.view.PopupAction
 import by.tigre.media.platform.tools.platform.compose.view.ProgressIndicator
 import by.tigre.media.platform.tools.platform.compose.view.ProgressIndicatorSize
+import by.tigre.media.platform.tools.platform.compose.view.sharedCover
 import `by`.tigre.music.player.core.presentation.catalog.resources.Res
 import `by`.tigre.music.player.core.presentation.catalog.resources.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -152,12 +153,17 @@ class AlbumListView(
                             },
                             PopupAction(stringResource(Res.string.action_delete)) { component.onRemoveAlbumClicked(album) },
                         ),
-                        descriptions = listOf(
-                            stringResource(Res.string.catalog_album_years, album.years),
-                            stringResource(Res.string.catalog_album_songs_count, album.songCount)
-                        ),
+                        descriptions = buildList {
+                            if (album.years.isNotBlank()) {
+                                add(stringResource(Res.string.catalog_album_years, album.years))
+                            }
+                            add(stringResource(Res.string.catalog_album_songs_count, album.songCount))
+                        },
                         leadingContent = {
-                            CoverThumbnail(model = albumArtProvider.albumArtUri(album.id))
+                            CoverThumbnail(
+                                model = albumArtProvider.albumArtUri(album.id),
+                                modifier = Modifier.sharedCover(album.id),
+                            )
                         },
                         trailingContent = {
                             FavoriteHeartButton(

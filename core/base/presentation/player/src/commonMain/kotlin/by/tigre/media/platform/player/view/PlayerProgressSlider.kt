@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ fun PlayerProgressSlider(
     onSeekTo: (Float) -> Unit,
     onSeekCommitted: (Float) -> Unit = { },
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.secondary,
 ) {
     var sliderPosition by remember { mutableFloatStateOf(0f) }
     var sliderEnabled by remember { mutableStateOf(false) }
@@ -36,10 +38,10 @@ fun PlayerProgressSlider(
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val colors = SliderDefaults.colors(
-        activeTickColor = MaterialTheme.colorScheme.secondary,
-        thumbColor = MaterialTheme.colorScheme.secondary,
-        activeTrackColor = MaterialTheme.colorScheme.secondary,
-        inactiveTrackColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
+        activeTickColor = color,
+        thumbColor = color,
+        activeTrackColor = color,
+        inactiveTrackColor = color.copy(alpha = 0.5f)
     )
 
     Slider(
@@ -66,7 +68,7 @@ fun PlayerProgressSlider(
                 Modifier
                     .size(24.dp)
                     .hoverable(interactionSource = interactionSource)
-                    .background(MaterialTheme.colorScheme.secondary, CircleShape)
+                    .background(color, CircleShape)
             )
         },
         track = { state ->

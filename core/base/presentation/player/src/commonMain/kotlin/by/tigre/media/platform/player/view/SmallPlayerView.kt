@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -68,6 +69,7 @@ import by.tigre.media.platform.player.component.SmallPlayerComponent
 import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
 import by.tigre.media.platform.tools.platform.compose.view.rememberAppIconPainter
+import by.tigre.media.platform.tools.platform.compose.view.sharedCover
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -89,6 +91,7 @@ class SmallPlayerView(
         val visibility = remember { MutableTransitionState(current != null) }
         visibility.targetState = current != null
         val stage = displayed ?: return
+        val accent by animateCoverAccent(stage.art, MaterialTheme.colorScheme.surfaceContainerHighest)
         AnimatedVisibility(
             visibleState = visibility,
             modifier = modifier,
@@ -126,11 +129,11 @@ class SmallPlayerView(
                             stage = stage,
                             motion = motion,
                         )
-                        DrawActions(stage.item, motion)
+                        DrawActions(stage.item, motion, accent)
                     }
                 }
 
-                DrawProgress()
+                DrawProgress(accent)
             }
         }
     }
@@ -198,13 +201,14 @@ class SmallPlayerView(
     }
 
     @Composable
-    private fun BoxScope.DrawProgress() {
+    private fun BoxScope.DrawProgress(accent: Color) {
         val position = component.fraction.collectAsState()
 
         PlayerProgressSlider(
             fraction = position.value,
             onSeekTo = component::seekTo,
             onSeekCommitted = component::onSeekCommitted,
+            color = accent,
             modifier = Modifier
                 .offset(y = (-22).dp)
                 .fillMaxWidth()
@@ -214,7 +218,7 @@ class SmallPlayerView(
     }
 
     @Composable
-    private fun DrawActions(current: PlayerItem, motion: TrackMotion) {
+    private fun DrawActions(current: PlayerItem, motion: TrackMotion, accent: Color) {
         if (config.actionsMode == PlayerView.ActionsMode.SeekButtons) {
             DrawSeekActions()
             return
@@ -243,6 +247,8 @@ class SmallPlayerView(
                     imageVector = Icons.Default.Shuffle,
                     iconSize = 22.dp,
                     containerSize = 36.dp,
+                    activeIconTint = accent,
+                    activeBackground = accent.copy(alpha = 0.2f),
                 )
             }
 
@@ -284,6 +290,8 @@ class SmallPlayerView(
                     },
                     iconSize = 22.dp,
                     containerSize = 36.dp,
+                    activeIconTint = accent,
+                    activeBackground = accent.copy(alpha = 0.2f),
                 )
             }
         }

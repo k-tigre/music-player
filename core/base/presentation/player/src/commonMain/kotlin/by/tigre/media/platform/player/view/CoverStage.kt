@@ -35,7 +35,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import by.tigre.media.platform.tools.platform.compose.view.LocalSheetState
 import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
+import by.tigre.media.platform.tools.platform.compose.view.sharedCover
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -65,6 +68,7 @@ private val SwipeVelocity = 700.dp
 private const val SwipeFraction = 0.22f
 private const val SideScale = 0.82f
 private const val PausedScale = 0.9f
+private const val PullScale = 0.45f
 
 /**
  * The big cover. It slides with the track direction, follows the finger when [swipeEnabled]
@@ -82,6 +86,7 @@ internal fun CoverStage(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
+    val sheet = LocalSheetState.current
     val gapPx = with(density) { CoverGap.roundToPx() }
     val swipeVelocityPx = with(density) { SwipeVelocity.toPx() }
     val playScale by animateFloatAsState(
@@ -117,13 +122,14 @@ internal fun CoverStage(
         Box(modifier = Modifier.fillMaxSize().wrapContentSize().aspectRatio(1f), contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
-                    .layoutScale { playScale }
+                    .layoutScale { playScale * (1f - PullScale * (sheet?.dragFraction ?: 0f)) }
                     .sharedCover(shown.item.motionIdentity())
                     .draggable(
                         orientation = Orientation.Horizontal,
                         enabled = swipeEnabled,
                         state = rememberDraggableState { delta ->
-                            scope.launch { drag.snapTo(drag.value + delta) }
+                            // Undispatched: the release comes right after the last move and must see the whole path.
+                            scope.launch(start = CoroutineStart.UNDISPATCHED) { drag.snapTo(drag.value + delta) }
                         },
                         onDragStopped = { velocity ->
                             val flung = abs(velocity) > swipeVelocityPx && velocity * drag.value > 0f

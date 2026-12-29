@@ -160,6 +160,7 @@ object MarketingScreenshotFixtures {
 
     fun currentQueueComponent(locale: MarketingScreenshotLocale): CurrentQueueComponent =
         object : CurrentQueueComponent {
+            override val isPlaybackActive: StateFlow<Boolean> = MutableStateFlow(true)
             private val queueSongs = songs(locale)
             override val screenState: StateFlow<ScreenContentState<NowPlayingScreenModel>> =
                 MutableStateFlow(

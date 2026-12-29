@@ -132,9 +132,10 @@ interface DbHelper {
                 while (cursor.moveToNext()) {
                     val yearStart = cursor.getString(firstYearColumn)
                     val yearEnd = cursor.getString(lastYearColumn)
-                    val years = if (yearStart.isNullOrBlank().not() && yearEnd.isNullOrBlank()
-                            .not()
-                    ) "$yearStart - $yearEnd" else "$yearStart$yearEnd"
+                    val years = listOf(yearStart, yearEnd)
+                        .filterNot { it.isNullOrBlank() }
+                        .distinct()
+                        .joinToString(" - ")
                     albums.add(
                         Album(
                             id = Album.Id(cursor.getLong(idColumn)),

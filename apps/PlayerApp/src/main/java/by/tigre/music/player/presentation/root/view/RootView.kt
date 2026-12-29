@@ -3,7 +3,6 @@ package by.tigre.music.player.presentation.root.view
 import android.Manifest
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,8 +47,6 @@ import by.tigre.music.player.core.data.playlist.AddToPlaylistCoordinator
 import by.tigre.music.player.core.data.playlist.PlaylistRepository
 import by.tigre.music.player.core.presentation.catalog.di.CatalogViewProvider
 import by.tigre.media.platform.player.di.PlayerViewProvider
-import by.tigre.media.platform.player.view.CoverTransitionLayer
-import by.tigre.media.platform.player.view.CoverTransitionLayout
 import by.tigre.media.platform.player.view.PlayerView
 import by.tigre.music.player.core.presentation.playlist.current.di.CurrentQueueViewProvider
 import by.tigre.music.player.core.presentation.playlist.library.di.PlaylistsViewProvider
@@ -67,13 +64,17 @@ import by.tigre.music.player.presentation.paywall.PaywallView
 import by.tigre.media.platform.tools.platform.compose.ComposableView
 import by.tigre.media.platform.tools.platform.compose.view.BottomBarContainer
 import by.tigre.media.platform.tools.platform.compose.view.BottomBarNavigationBarInsets
+import by.tigre.media.platform.tools.platform.compose.view.CoverLayer
+import by.tigre.media.platform.tools.platform.compose.view.CoverTransitionLayer
+import by.tigre.media.platform.tools.platform.compose.view.CoverTransitionLayout
 import by.tigre.media.platform.tools.platform.compose.view.LocalBottomBarHeight
 import by.tigre.media.platform.tools.platform.compose.view.MotionDuration
-import by.tigre.media.platform.tools.platform.compose.view.layerStackAnimator
+import by.tigre.media.platform.tools.platform.compose.view.SheetLayerRole
+import by.tigre.media.platform.tools.platform.compose.view.SheetStackAnimation
+import by.tigre.media.platform.tools.platform.compose.view.SheetState
 import by.tigre.media.platform.tools.platform.compose.view.tabSlideAnimator
 import com.arkivanov.decompose.FaultyDecomposeApi
 import com.arkivanov.decompose.extensions.compose.stack.Children
-import com.arkivanov.decompose.extensions.compose.stack.animation.fade
 import com.arkivanov.decompose.extensions.compose.stack.animation.stackAnimation
 import com.arkivanov.decompose.extensions.compose.subscribeAsState
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -143,19 +144,20 @@ class RootView(
         }
 
         val activeScreen = component.mainComponent.subscribeAsState().value.active.instance
+        val playerSheet = remember {
+            SheetState(
+                onClose = {
+                    val screen = component.mainComponent.value.active.instance
+                    (screen as? Root.MainComponentChild.Player)?.component?.showQueue()
+                },
+            )
+        }
         CoverTransitionLayout(Modifier.fillMaxSize()) {
             Children(
                 stack = component.mainComponent,
-                animation = stackAnimation { child, otherChild, _ ->
-                    val betweenMainAndPlayer = isMainPlayerPair(child.instance, otherChild.instance)
-                    if (betweenMainAndPlayer) {
-                        layerStackAnimator(isFront = child.instance is Root.MainComponentChild.Player)
-                    } else {
-                        fade(animationSpec = tween(MotionDuration.SiblingMillis))
-                    }
-                },
+                animation = remember { SheetStackAnimation(playerSheet, ::sheetLayerRole) },
             ) {
-                CoverTransitionLayer(visible = isCoverTarget(it.instance, activeScreen)) {
+                CoverTransitionLayer(coverLayer(it.instance, activeScreen, playerSheet.isPeeking)) {
                     when (val child = it.instance) {
                         is Root.MainComponentChild.Main -> DrawPages()
                         is Root.MainComponentChild.Player -> {
@@ -436,9 +438,22 @@ private fun isMainPlayerPair(
     (child is Root.MainComponentChild.Main && other is Root.MainComponentChild.Player) ||
         (child is Root.MainComponentChild.Player && other is Root.MainComponentChild.Main)
 
+private fun sheetLayerRole(screen: Root.MainComponentChild): SheetLayerRole = when (screen) {
+    is Root.MainComponentChild.Main -> SheetLayerRole.Base
+    is Root.MainComponentChild.Player -> SheetLayerRole.Sheet
+    else -> SheetLayerRole.Overlay
+}
+
 /** While heading to the equalizer or the settings the cover stays where it is. */
-private fun isCoverTarget(screen: Root.MainComponentChild, active: Root.MainComponentChild): Boolean =
-    screen === active || !isMainPlayerPair(screen, active)
+private fun coverLayer(
+    screen: Root.MainComponentChild,
+    active: Root.MainComponentChild,
+    isPlayerPulled: Boolean,
+): CoverLayer = when {
+    screen === active || !isMainPlayerPair(screen, active) -> CoverLayer.Target
+    isPlayerPulled && screen is Root.MainComponentChild.Main -> CoverLayer.Peeking
+    else -> CoverLayer.Leaving
+}
 
 private fun pageIndex(child: Root.PageComponentChild): Int = when (child) {
     is Root.PageComponentChild.Queue -> 0

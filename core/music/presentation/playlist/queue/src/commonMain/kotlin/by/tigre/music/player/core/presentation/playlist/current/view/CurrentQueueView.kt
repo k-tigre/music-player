@@ -1,5 +1,12 @@
 package by.tigre.music.player.core.presentation.playlist.current.view
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import by.tigre.media.platform.tools.platform.compose.view.NowPlayingBars
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -460,7 +467,7 @@ class CurrentQueueView(
                 }
             },
             leadingContent = {
-                CoverThumbnail(model = albumArtProvider.albumArtUri(entry.song.albumId))
+                QueueCover(entry, isNowPlaying)
             },
             trailingContent = {
                 val favoriteIds by component.favoriteIds.collectAsState()
@@ -471,6 +478,34 @@ class CurrentQueueView(
             },
             menuModifier = menuDragModifier,
         )
+    }
+
+    @Composable
+    private fun QueueCover(entry: NowPlayingQueueEntry, isNowPlaying: Boolean) {
+        Box {
+            CoverThumbnail(model = albumArtProvider.albumArtUri(entry.song.albumId))
+            AnimatedVisibility(
+                visible = isNowPlaying,
+                modifier = Modifier.matchParentSize(),
+                enter = fadeIn(tween(MotionDuration.ListItemMillis)),
+                exit = fadeOut(tween(MotionDuration.ListItemMillis)),
+            ) {
+                val isPlaybackActive by component.isPlaybackActive.collectAsState()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.Black.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NowPlayingBars(
+                        isPlaying = isPlaybackActive,
+                        color = Color.White,
+                        modifier = Modifier.size(width = 24.dp, height = 20.dp),
+                    )
+                }
+            }
+        }
     }
 
     @Composable
