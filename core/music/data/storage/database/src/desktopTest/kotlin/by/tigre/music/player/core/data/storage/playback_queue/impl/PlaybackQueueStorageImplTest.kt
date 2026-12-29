@@ -133,6 +133,66 @@ class PlaybackQueueStorageImplTest {
         })
     }
 
+    @Test
+    fun nextFollowsNewOrderAfterReorder() = runBlocking {
+        assertEquals(listOf(1L, 2L, 4L), songsAfterReorder(order = listOf(3L, 1L, 2L, 4L), steps = 3) { playNext() })
+        assertEquals(listOf(4L, 1L), songsAfterReorder(order = listOf(2L, 3L, 4L, 1L), steps = 2) { playNext() })
+        assertEquals(listOf(4L, 1L), songsAfterReorder(order = listOf(4L, 1L, 2L, 3L), steps = 2) { playNext() })
+    }
+
+    @Test
+    fun prevFollowsNewOrderAfterReorder() = runBlocking {
+        // The first queue item wraps around to the last one.
+        assertEquals(listOf(4L, 2L), songsAfterReorder(order = listOf(3L, 1L, 2L, 4L), steps = 2) { playPrev() })
+        assertEquals(listOf(2L, 1L, 4L), songsAfterReorder(order = listOf(4L, 1L, 2L, 3L), steps = 3) { playPrev() })
+    }
+
+    @Test
+    fun reorderWithShuffleEnabledKeepsPlaybackOrder() = runBlocking {
+        val context = createStorageContext(FakePreferences())
+        val storage = context.storage
+
+        storage.playSongs((1L..4L).map(::songId))
+        storage.setShuffleEnabled(true)
+        context.driver.execute(
+            identifier = null,
+            sql = "UPDATE Queue SET playback_order = song_id",
+            parameters = 0,
+        )
+        storage.playNext()
+
+        storage.reorderQueue(listOf(4L, 3L, 2L, 1L))
+
+        assertEquals(listOf(3L, 4L), buildList {
+            repeat(2) {
+                storage.playNext()
+                add(context.database.currentPlayingSongId())
+            }
+        })
+    }
+
+    /** Queue of songs 1..4 with song 3 playing is reordered, then [step] is applied [steps] times. */
+    private suspend fun songsAfterReorder(
+        order: List<Long>,
+        steps: Int,
+        step: suspend PlaybackQueueStorageImpl.() -> Unit,
+    ): List<Long> {
+        val context = createStorageContext(FakePreferences())
+        val storage = context.storage
+        storage.playSongs((1L..4L).map(::songId))
+        repeat(2) { storage.playNext() }
+
+        // Entry ids match song ids here: the queue has just been created.
+        storage.reorderQueue(order)
+
+        return buildList {
+            repeat(steps) {
+                storage.step()
+                add(context.database.currentPlayingSongId())
+            }
+        }
+    }
+
     private data class StorageTestContext(
         val storage: PlaybackQueueStorageImpl,
         val database: DatabaseMusic,

@@ -211,6 +211,8 @@ class PlaybackQueueStorageImpl(
                     )
                 }
             }
+            // playNext/playPrev pick a neighbour by status, so statuses must match the new order.
+            if (!shuffleEnabled.value) normalizeStatusesForNaturalOrder()
         }
     }
 
