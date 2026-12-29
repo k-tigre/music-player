@@ -1,6 +1,7 @@
 package by.tigre.media.platform.player.component
 
 import by.tigre.media.platform.playback.AppPlaybackVolume
+import by.tigre.media.platform.playback.BassPulse
 import by.tigre.media.platform.playback.PlaybackEqualizer
 import by.tigre.media.platform.playback.PlaybackPlayer
 import by.tigre.media.platform.player.component.BasePlayerComponent.Position
@@ -35,6 +36,9 @@ interface BasePlayerComponent {
     val repeatMode: StateFlow<RepeatMode>
     val playbackEqualizer: PlaybackEqualizer
     val appPlaybackVolume: AppPlaybackVolume?
+
+    /** Null when the player has nothing to pulse to: speech, or a platform without the analysis. */
+    val bassPulse: BassPulse? get() = null
     val playbackSpeed: StateFlow<Float>?
 
     fun pause()
@@ -71,6 +75,8 @@ internal class BasePlayerComponentImpl(
     override val playbackEqualizer: PlaybackEqualizer = dependency.playbackEqualizer
 
     override val appPlaybackVolume: AppPlaybackVolume? = dependency.appPlaybackVolume
+
+    override val bassPulse: BassPulse? = dependency.bassPulse
 
     private val playbackSpeedSource = dependency.playbackSpeedSource
     override val playbackSpeed: StateFlow<Float>? = playbackSpeedSource?.playbackSpeed

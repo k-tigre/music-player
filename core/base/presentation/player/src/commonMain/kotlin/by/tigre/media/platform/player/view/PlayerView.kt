@@ -243,6 +243,7 @@ class PlayerView(
             delay(MotionDuration.MediaMillis.toLong())
             seekFlashVisibility.targetState = false
         }
+        val isPlaying = component.state.collectAsState().value == BasePlayerComponent.State.Playing
         Column(
             modifier = modifier
                 .fillMaxSize()
@@ -251,7 +252,7 @@ class PlayerView(
             CoverStage(
                 stage = stage,
                 fromEnd = fromEnd,
-                isPlaying = component.state.collectAsState().value == BasePlayerComponent.State.Playing,
+                isPlaying = isPlaying,
                 swipeEnabled = config.actionsMode == ActionsMode.ChapterButtons,
                 onNext = {
                     motion.onNext()
@@ -266,6 +267,7 @@ class PlayerView(
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
+                glow = rememberCoverGlow(component.bassPulse, isPlaying),
             )
 
             TrackTextMotion(

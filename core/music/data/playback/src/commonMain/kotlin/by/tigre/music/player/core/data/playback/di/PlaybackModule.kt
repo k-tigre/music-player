@@ -2,6 +2,7 @@ package by.tigre.music.player.core.data.playback.di
 
 import by.tigre.music.player.core.data.catalog.di.CatalogModule
 import by.tigre.media.platform.playback.AppPlaybackVolume
+import by.tigre.media.platform.playback.BassPulse
 import by.tigre.music.player.core.data.playback.PlaybackController
 import by.tigre.media.platform.playback.PlaybackEqualizer
 import by.tigre.media.platform.playback.PlaybackPlayer
@@ -16,6 +17,7 @@ interface PlaybackModule {
     val playbackPlayer: PlaybackPlayer
     val playbackEqualizer: PlaybackEqualizer
     val appPlaybackVolume: AppPlaybackVolume?
+    val bassPulse: BassPulse?
     val eqProfileController: by.tigre.media.platform.playback.eq.EqProfileController
     val eqProfileRepository: by.tigre.media.platform.playback.eq.EqProfileRepository
 
@@ -39,6 +41,8 @@ interface PlaybackModule {
         override val playbackEqualizer: PlaybackEqualizer = basePlaybackModule.playbackEqualizer
 
         override val appPlaybackVolume: AppPlaybackVolume? = basePlaybackModule.appPlaybackVolume
+
+        override val bassPulse: BassPulse? = basePlaybackModule.bassPulse
 
         override val eqProfileController = basePlaybackModule.eqProfileController
 

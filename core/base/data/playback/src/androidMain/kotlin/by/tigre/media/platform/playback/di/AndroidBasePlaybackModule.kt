@@ -8,6 +8,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import by.tigre.media.platform.playback.AndroidPlaybackPlayer
 import by.tigre.media.platform.playback.AppPlaybackVolume
+import by.tigre.media.platform.playback.BassPulse
 import by.tigre.media.platform.playback.PlaybackEqualizer
 import by.tigre.media.platform.playback.PlaybackPlayer
 import by.tigre.media.platform.playback.eq.AndroidAudioRouteMonitor
@@ -20,6 +21,7 @@ import by.tigre.media.platform.playback.eq.UiEqConfig
 import by.tigre.media.platform.playback.eq.db.DatabaseEqProfiles
 import by.tigre.media.platform.playback.eq.impl.EqProfileRepositoryImpl
 import by.tigre.media.platform.playback.impl.AndroidAppPlaybackVolume
+import by.tigre.media.platform.playback.impl.AndroidBassPulse
 import by.tigre.media.platform.playback.impl.AndroidPlaybackEqualizer
 import by.tigre.media.platform.playback.impl.PlaybackPlayerImpl
 import by.tigre.media.platform.playback.prefs.EqualizerPreferences
@@ -33,15 +35,19 @@ class AndroidBasePlaybackModule(
     contentKeyProvider: EqContentKeyProvider = NullEqContentKeyProvider(),
     private val uiEqConfig: UiEqConfig = UiEqConfig.musicDefault(),
     private val maxAutoProfiles: Int = EqProfileController.MAX_AUTO_MUSIC,
+    withBassPulse: Boolean = false,
 ) : BasePlaybackModule {
 
     private val appContext = context.applicationContext
     private val equalizerPreferences = EqualizerPreferences(preferences)
 
+    private val androidBassPulse = if (withBassPulse) AndroidBassPulse() else null
+
     private val impl: PlaybackPlayerImpl by lazy {
         PlaybackPlayerImpl(
             context = appContext,
             scope = coroutineModule.scope,
+            bassPulse = androidBassPulse,
         )
     }
 
@@ -100,6 +106,8 @@ class AndroidBasePlaybackModule(
     override val playbackEqualizer: PlaybackEqualizer get() = equalizer
 
     override val appPlaybackVolume: AppPlaybackVolume get() = appPlaybackVolumeImpl
+
+    override val bassPulse: BassPulse? get() = androidBassPulse
 
     override val eqContentKeyProvider: EqContentKeyProvider = contentKeyProvider
 

@@ -1,6 +1,7 @@
 package by.tigre.media.platform.playback.di
 
 import by.tigre.media.platform.playback.AppPlaybackVolume
+import by.tigre.media.platform.playback.BassPulse
 import by.tigre.media.platform.playback.PlaybackEqualizer
 import by.tigre.media.platform.playback.PlaybackPlayer
 import by.tigre.media.platform.playback.eq.AudioRouteMonitor
@@ -12,6 +13,8 @@ interface BasePlaybackModule {
     val playbackPlayer: PlaybackPlayer
     val playbackEqualizer: PlaybackEqualizer
     val appPlaybackVolume: AppPlaybackVolume?
+        get() = null
+    val bassPulse: BassPulse?
         get() = null
 
     val eqProfileRepository: EqProfileRepository

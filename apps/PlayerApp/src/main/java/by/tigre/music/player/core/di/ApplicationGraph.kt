@@ -115,6 +115,8 @@ class ApplicationGraph(
 
     override val appPlaybackVolume = playbackModule.appPlaybackVolume
 
+    override val bassPulse = playbackModule.bassPulse
+
     override val eqProfileController = playbackModule.eqProfileController
     override val eqProfileRepository = playbackModule.eqProfileRepository
 
@@ -319,6 +321,7 @@ class ApplicationGraph(
                     preferencesModule.preferences,
                     contentKeyProvider = eqContentKeys,
                     maxAutoProfiles = EqProfileController.MAX_AUTO_MUSIC,
+                    withBassPulse = true,
                 )
             // Start EQ profile apply.
             basePlaybackModule.eqProfileController

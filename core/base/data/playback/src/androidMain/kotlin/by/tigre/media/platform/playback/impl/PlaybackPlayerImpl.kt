@@ -2,13 +2,18 @@ package by.tigre.media.platform.playback.impl
 
 import android.content.Context
 import android.os.Looper
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
 import by.tigre.logger.Log
 import by.tigre.media.platform.playback.AndroidPlaybackPlayer
 import by.tigre.media.platform.playback.MediaItemWrapper
@@ -33,13 +38,14 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal class PlaybackPlayerImpl(
     private val context: Context,
-    scope: CoreScope
+    scope: CoreScope,
+    private val bassPulse: AndroidBassPulse? = null,
 ) : AndroidPlaybackPlayer {
     override val state = MutableStateFlow(PlaybackPlayer.State.Idle)
     private val _playbackSpeed = MutableStateFlow(PlaybackSpeed.DEFAULT)
     override val playbackSpeed = _playbackSpeed.asStateFlow()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
     override val progress: Flow<PlaybackPlayer.Progress> by lazy {
         state.map {
             it == PlaybackPlayer.State.Paused ||
@@ -128,7 +134,7 @@ internal class PlaybackPlayerImpl(
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        return ExoPlayer.Builder(context)
+        return ExoPlayer.Builder(context, renderersFactory())
             .setLooper(Looper.getMainLooper())
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
@@ -137,6 +143,19 @@ internal class PlaybackPlayerImpl(
                 it.addListener(playerStateListener)
                 it.playbackParameters = it.playbackParameters.withSpeed(_playbackSpeed.value)
             }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun renderersFactory(): RenderersFactory {
+        val pulse = bassPulse ?: return DefaultRenderersFactory(context)
+        return object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink? = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+                ?.let { BassPulseAudioSink(it, pulse) }
+        }
     }
 
     override suspend fun stop() {

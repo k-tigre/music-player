@@ -45,7 +45,8 @@ import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
-private val CoverShape = RoundedCornerShape(percent = 7)
+internal const val CoverCornerFraction = 0.07f
+private val CoverShape = RoundedCornerShape(percent = (CoverCornerFraction * 100).roundToInt())
 private const val CoverElevationFraction = 0.045f
 
 /** Corners and shadow are relative to the size, so they stay continuous while the cover flies between the players. */
@@ -70,6 +71,9 @@ private const val SideScale = 0.82f
 private const val PausedScale = 0.9f
 private const val PullScale = 0.45f
 
+/** The light goes out in the first quarter of the pull: the cover leaves without it. */
+private const val GlowPullFade = 4f
+
 /**
  * The big cover. It slides with the track direction, follows the finger when [swipeEnabled]
  * and settles back a little while playback is paused.
@@ -84,6 +88,7 @@ internal fun CoverStage(
     onPrevious: () -> Unit,
     placeholder: Painter,
     modifier: Modifier = Modifier,
+    glow: CoverGlowState? = null,
 ) {
     val density = LocalDensity.current
     val sheet = LocalSheetState.current
@@ -119,10 +124,21 @@ internal fun CoverStage(
     ) { shown ->
         val drag = remember { Animatable(0f) }
         val scope = rememberCoroutineScope()
+        val restScale = { playScale * (1f - PullScale * (sheet?.dragFraction ?: 0f)) }
         Box(modifier = Modifier.fillMaxSize().wrapContentSize().aspectRatio(1f), contentAlignment = Alignment.Center) {
+            if (glow != null) {
+                CoverGlow(
+                    glow = glow,
+                    coverColor = shown.art?.dominantColor,
+                    visibility = { (1f - GlowPullFade * (sheet?.dragFraction ?: 0f)).coerceAtLeast(0f) },
+                    modifier = Modifier
+                        .layoutScale(restScale)
+                        .graphicsLayer { translationX = drag.value },
+                )
+            }
             Box(
                 modifier = Modifier
-                    .layoutScale { playScale * (1f - PullScale * (sheet?.dragFraction ?: 0f)) }
+                    .layoutScale(restScale)
                     .sharedCover(shown.item.motionIdentity())
                     .draggable(
                         orientation = Orientation.Horizontal,

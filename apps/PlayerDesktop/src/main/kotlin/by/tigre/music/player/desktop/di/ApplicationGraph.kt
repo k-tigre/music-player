@@ -57,6 +57,7 @@ class DesktopApplicationGraph(
         get() = playlistModule.addToPlaylistCoordinator
 
     override val appPlaybackVolume = playbackModule.appPlaybackVolume
+    override val bassPulse = playbackModule.bassPulse
 
     override val eqProfileController = playbackModule.eqProfileController
     override val eqProfileRepository = playbackModule.eqProfileRepository
