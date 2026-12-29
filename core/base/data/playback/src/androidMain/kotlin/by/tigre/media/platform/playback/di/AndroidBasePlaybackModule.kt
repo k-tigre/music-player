@@ -41,7 +41,7 @@ class AndroidBasePlaybackModule(
     private val appContext = context.applicationContext
     private val equalizerPreferences = EqualizerPreferences(preferences)
 
-    private val androidBassPulse = if (withBassPulse) AndroidBassPulse() else null
+    private val androidBassPulse = if (withBassPulse) AndroidBassPulse { audioRouteMonitor.currentRoute.value.kind } else null
 
     private val impl: PlaybackPlayerImpl by lazy {
         PlaybackPlayerImpl(

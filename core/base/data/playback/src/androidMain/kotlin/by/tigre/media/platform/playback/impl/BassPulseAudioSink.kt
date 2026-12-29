@@ -8,10 +8,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import by.tigre.media.platform.playback.BassPulse
+import by.tigre.media.platform.playback.eq.AudioRouteId
 import java.nio.ByteBuffer
 
 /** [BassPulse] of the sound going through [BassPulseAudioSink]. Written on the playback thread, read on the main one. */
-internal class AndroidBassPulse : BassPulse {
+internal class AndroidBassPulse(private val output: () -> AudioRouteId.Kind) : BassPulse {
     private val lock = Any()
     private val timeline = BassTimeline()
     private var heardUs = 0L
@@ -27,10 +28,11 @@ internal class AndroidBassPulse : BassPulse {
     override fun level(): Float {
         val now = System.nanoTime()
         askedAtNanos = now
+        val lag = if (output() == AudioRouteId.Kind.Bluetooth) BluetoothLagNanos else 0
         return synchronized(lock) {
             // The position is reported less often than frames are drawn.
             val sinceHeard = if (isRunning) (now - heardAtNanos).coerceIn(0, MaxAheadNanos) else 0
-            timeline.levelAt(heardUs + (sinceHeard / 1000 * speed).toLong())
+            timeline.levelAt(heardUs + ((sinceHeard - lag) / 1000 * speed).toLong())
         }
     }
 
@@ -55,6 +57,12 @@ internal class AndroidBassPulse : BassPulse {
     private companion object {
         const val IdleNanos = 1_000_000_000L
         const val MaxAheadNanos = 200_000_000L
+
+        /**
+         * Bluetooth headphones sound later than the player thinks: the delay they report is rough or missing.
+         * Matched by ear, a compromise: one pair needed 0-50 ms, another 100-200 ms.
+         */
+        const val BluetoothLagNanos = 80_000_000L
     }
 }
 
