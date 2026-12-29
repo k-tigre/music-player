@@ -75,7 +75,14 @@ compose.desktop {
             appResourcesRootDir.set(project.layout.projectDirectory.dir("packaging"))
 
             macOS {
+                bundleID = Application.MusicPlayer.id
+                dockName = "Music Player"
                 iconFile.set(project.file("icons/app.icns"))
+                // No Apple Developer ID. Apple Silicon still needs a signature;
+                // adhocSignMacApp applies `codesign -s -` after packaging.
+                signing {
+                    sign.set(false)
+                }
             }
             windows {
                 iconFile.set(project.file("icons/app.ico"))
@@ -87,5 +94,30 @@ compose.desktop {
                 iconFile.set(project.file("icons/app.png"))
             }
         }
+    }
+}
+
+val macAppDir = layout.buildDirectory.dir("compose/binaries/main/app")
+val macAppDisplayName = "MusicPlayer"
+
+tasks.register("adhocSignMacApp") {
+    group = "compose desktop"
+    description = "Ad-hoc sign MusicPlayer.app so it launches without a Developer ID"
+    dependsOn("createDistributable")
+    onlyIf { System.getProperty("os.name").orEmpty().contains("Mac", ignoreCase = true) }
+    doLast {
+        val app = macAppDir.get().asFile.resolve("$macAppDisplayName.app")
+        check(app.resolve("Contents/MacOS").isDirectory) { "$macAppDisplayName.app not found at $app" }
+        fun run(vararg args: String) {
+            val result = ProcessBuilder(*args).inheritIO().start().waitFor()
+            check(result == 0) { "Command failed ($result): ${args.joinToString(" ")}" }
+        }
+        run("codesign", "--force", "--deep", "--sign", "-", app.absolutePath)
+        run("xattr", "-cr", app.absolutePath)
+        val zip = app.parentFile.resolve("MusicPlayer-unsigned.zip")
+        run("ditto", "-c", "-k", "--keepParent", app.absolutePath, zip.absolutePath)
+        logger.lifecycle("Ad-hoc signed: $app")
+        logger.lifecycle("Zip: $zip")
+        logger.lifecycle("Install: cp -R \"$app\" /Applications/")
     }
 }

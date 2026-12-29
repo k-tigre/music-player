@@ -72,6 +72,15 @@ Package a distribution for the **current** OS:
 ./gradlew :apps:PlayerDesktop:packageDistributionForCurrentOS
 ```
 
+On macOS without an Apple Developer ID, package an ad-hoc-signed `.app` (needed on Apple Silicon) and copy it into Applications:
+
+```bash
+./gradlew :apps:PlayerDesktop:adhocSignMacApp
+cp -R apps/PlayerDesktop/build/compose/binaries/main/app/MusicPlayer.app /Applications/
+```
+
+If Gatekeeper still warns, right-click → Open once.
+
 Individual formats (run on the target system or in CI with the matching environment): `packageMsi`, `packageDmg`, `packageDeb`, and
 `packageUberJarForCurrentOS` for a JAR.
 

@@ -149,6 +149,7 @@ Debug/QA Android: Logcat + Crashlytics + internal DB. Release Android: Crashlyti
 ./gradlew :apps:PlayerApp:installDebug
 ./gradlew :apps:AudioBook:installDebug
 ./gradlew :apps:PlayerDesktop:run
+./gradlew :apps:PlayerDesktop:adhocSignMacApp   # macOS .app, ad-hoc signed (no Developer ID)
 ./gradlew test
 ./gradlew generateSqlDelightInterface   # after .sq edits
 ```
